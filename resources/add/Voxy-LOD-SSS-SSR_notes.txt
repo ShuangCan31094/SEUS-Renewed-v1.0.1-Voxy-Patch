@@ -1,0 +1,1217 @@
+SEUS Renewed v1.0.1 + Voxy v4 —— 远处 LOD 屏幕空间阴影 + 水面屏幕空间反射
+作者：Bilibili：双餐 
+UID:   397816927
+特别感谢: GeForceLegend  UID: 129209703        光影Sundial_Lite_v1.2.0的思路；
+               划鸽鸽                 UID: 209606143        魔改光影HGES的思路；
+本补丁包使用Workbuddy的Hy3、Hy4flash、Glm5.3flash、Deepseek v4.1flsah和Kimi-K3.1-Pro编写。
+使用方法：把这个 jar 和原版 SEUS-Renewed-v1.0.1.zip 放在同一目录，运行 java -jar SEUS-Renewed-v1.0.1-Voxy.jar 即可
+============================================================================
+
+A. 远处 LOD 的屏幕空间阴影 (Screen-Space Shadows)
+-------------------------------------------------
+原包 composite2.fsh 的 ScreenSpaceShadow() 每步只沿光线走约 0.004 个视空间单位
+（整段 march ~5cm），对远处 LOD 完全无效；shadow map 在 shadowDistance*1.4 淡出后，
+远处 LOD 几乎是全亮的。
+
+改为：随距离自适应、按屏幕像素步进、带屏幕边界+深度容差判断的 ray march，只在
+超过 shadow map 覆盖后淡入（近处地形完全不动，无回归/无接缝）。
+
+B. LOD 水面的屏幕空间反射 (Screen-Space Reflections)
+----------------------------------------------------
+原包 composite3.fsh 的 ComputeRaytraceReflection() 步长固定约 1 单位，且光线一旦
+超出 vanilla far plane（-z > far*1.4）就立刻 break。Voxy 的 LOD 水面远在 far plane
+之外，于是第一轮就退出，只剩 fake-sky 兜底 —— 没有任何地形反射。
+
+改为：步长随水面深度自适应（远处也按几像素/步推进，能爬到屏幕上方够到被反射的远处
+地形），并去掉 far*1.4 硬上限，只保留屏幕边界与相机平面作为退出条件。近处水面的收敛
+/ 细化逻辑保持不变，行为基本同原版。
+
+两个改动都在 shaders/、world-1/、world1/ 三套 composite2.fsh / composite3.fsh 中同步。
+
+可调参数
+--------
+composite2.fsh · ScreenSpaceShadow():
+  VOXY_SSS_STRENGTH    0.80   接触阴影最大深度
+  VOXY_SSS_STEPS       48     步进次数
+  VOXY_SSS_THICK_SCALE 0.010  深度容差随距离增长系数
+  VOXY_SSS_THICK_MAX   8.0    深度容差上限
+
+composite3.fsh · ComputeRaytraceReflection():
+  VOXY_SSR_STEP_SCALE  0.010   base 步长 = 水面深度 * 该系数（越大反射越早出现）
+  VOXY_SSR_STEP_GROW   1.375   每步推进增长（越大越远地形也能反射到）
+  VOXY_SSR_STEPS       48     步进次数
+
+远处大山/远水还是偏亮 → 调大对应 *_SCALE / *_STEPS / *_THICK_* 或 *_GROW
+出现不该有的黑块/噪点 → 调小对应容差或强度
+
+已知限制
+--------
+屏幕空间技术只能捕捉“在屏幕内”的遮挡物/反射源：被山体自身挡住但不在视线屏幕内的
+阴影/反射，SSS/SSR 抓不到。这是固有限制（不是 bug），用于补 shadow map / 平面反射在
+远距的不足，而非完全替代它们。
+
+安装
+----
+把本 zip 放进 .minecraft/shaderpacks/，在游戏里选中即可。原 zip 未改动。
+（本包已同时包含 A、B 两项修改，可替代只含阴影的旧版 SSS zip。）
+
+修订记录 (2026-11-26 · v2)
+--------------------------
+恢复原版植物/树叶的屏幕空间阴影。v1 把 composite2.fsh 的 ScreenSpaceShadow()
+整体替换成了 LOD 接触阴影实现，导致 shadowDistance*0.9 以内直接 return 1.0，
+原版针对 mask.grass (0.4) / mask.leaves (0.5) 的屏幕空间阴影在近景全部丢失。
+
+v2 结构：
+  ScreenSpaceShadow()       —— 原版实现原样恢复（近景行为与原包逐位一致），
+                               末尾按 lodFade 与 LOD 结果混合；
+  ScreenSpaceShadowLOD()    —— v1 的 LOD 接触阴影 march 原样保留为独立函数，
+                               只在阴影 map 淡出区间 (shadowDistance*0.9 ~ 1.6)
+                               之后通过 mix() 生效。
+
+一行回退：composite2.fsh 里把 VOXY_LOD_CONTACT_SHADOWS 定义为 0，
+即得到纯原版 ScreenSpaceShadow 行为（LOD 远景接触阴影关闭）。
+
+修订记录 (2026-11-26 · v2.1)
+--------------------------
+按反馈调整：LOD 区域的屏幕空间阴影不再使用 v1 新写的接触阴影 march，而是与
+加载区块内完全相同的原版 ScreenSpaceShadow()（该算法本身随距离自适应缩放，
+远景照常工作），全程观感一致。
+
+实现：VOXY_LOD_CONTACT_SHADOWS 默认 0，ScreenSpaceShadowLOD() 混合分支被
+预处理器整段剔除。想换回远景接触阴影观感，把它改回 1 即可。
+
+修订记录 (2026-11-27 · v3) — LOD 植物侧面法线
+--------------------------------------------------
+远景 cross 植物（草/花/树苗/藤蔓/小麦/高株）比近景暗一档：Voxy 把它们当
+6 面盒烘焙，face 解出的是水平侧面法线，背光面偏暗。SEUS 近景对这些植物
+用 (0,1,0) up normal 让天光均匀照亮，本版在 voxy_opaque.glsl 里对齐这一行为。
+
+改动：3 份 voxy_opaque.glsl（shaders/、world-1/、world1/）各加
+  1) 宏 VOXY_CROSS_PLANT_UP_NORMAL（默认 1）
+  2) voxyIsCrossPlantId()，ID 取自本包 gbuffers_terrain.vsh:228-267
+     （6/31/32/37/38/59/106/175 + BoP 1920/1921/1925；树叶 18/161 排除）
+  3) 植物法线改为 up，并对植物跳过 camera-facing 翻转（该翻转是给盒侧面用的，
+     作用在 up 法线上会把它翻朝下）
+face 解码函数 voxyFaceNormal() 本身正确，未改动；半透明 patch（水/玻璃）无
+cross 植物，未改动。faceShade 层未补（实测 up-normal 已够亮，补了反而过曝）。
+
+一键回退：把 voxy_opaque.glsl 里 VOXY_CROSS_PLANT_UP_NORMAL 改为 0，
+即为原来的 face 法线行为（3 份文件都要改）。
+
+修订记录 (2026-11-27 · v6) — LOD 水面焦散
+--------------------------------------------------
+本 SEUS Renewed 包的 LOD 水面已经通过 voxy_translucent.glsl 逐位复制
+gbuffers_water.fsh 的 g-buffer 输出接入了原光影管线（反射/折射/水雾/水视差
+均已生效），唯独水下焦散一直缺失。原因：
+
+  CalculateWaterCaustics() 以 depthtex1（仅固体几何）重建 worldPos，并用
+  worldPos.y 与固定水面 y=63 的垂直差作折射回溯深度（clamp 到 2.0）。
+  Voxy 的 LOD 几何只有单一深度，水面像素的 depthtex1 就是水面本身，于是
+  worldPos.y≈63 → 垂直差≈0 → pointToWaterLength / rayLength≈0 → 折射聚焦
+  退化成一片随 dither 变化的平值，焦散完全消失。
+
+改动（仅 composite2.fsh，3 套维度同步：shaders/、world-1/、world1/）：
+  1) 在 CalculateWaterCaustics() 前新增开关宏 VOXY_LOD_CAUSTIC（默认 1）。
+  2) 在该函数内 pointToWaterVerticalLength 计算之后插入 "VOXY LOD WATER
+     CAUSTIC BRIDGE" 块：对 mask.water>0.5 且 gnormal.b>0 的像素，把垂直
+     深度恢复为 SEUS 的深水上限 2.0，其余计算全部交给光影自带的焦散流程。
+
+识别 LOD 水面的判据是 gnormal.b（colortex2.b）：voxy_translucent.glsl 在该
+通道写入建模水柱（>0），而原版 gbuffers_water.fsh:540 写入硬编码 0.0。
+因此本补丁对原版水面、LOD 不透明地形均为可证明的 no-op；composite.fsh /
+composite1.fsh 只写 buffer 4/6，不覆盖 gnormal（buffer 2），标记在
+composite2 阶段仍然有效。此判据与已有 VOXY_LOD_WATERFOG_BRIDGE 完全同源。
+
+一键回退：把三份 composite2.fsh 里的 VOXY_LOD_CAUSTIC 改为 0，
+即为打补丁前的原始行为（焦散在 LOD 水面仍然缺失）。
+
+已知限制：焦散强度是 SEUS 原生世界空间近似，不含 LOD 水柱的额外衰减；
+其形态与近岸水面一致，这是刻意保持的观感统一。
+
+修订记录 (2026-11-27 · v7) — LOD 水体折射/水雾参数与原光影对齐
+--------------------------------------------------------------
+LOD 水面此前有两处与原光影水体渲染不一致，本版对齐：
+
+1) 折射从未生效（参数等效为 0）
+   composite3.fsh 的 WaterRefraction() 用
+     waterDeep = opaqueDepth - waterDepth
+   度量水柱（depthtex1 海底 与 depthtex0 水面 之差）。Voxy 的 LOD 几何只有
+   单一深度，LOD 水面像素两个深度重合 → waterDeep = 0 → refractAmount = 0，
+   原光影自己的折射参数（refractAmount 0.125、refractionAmount 1.82、
+   色差 aberration 0.2、深水 mip 混合 fogDensity 0.40）从未作用在 LOD 水
+   面上，LOD 水面等于被硬改成"无折射"。
+
+   改动：三份 composite3.fsh（shaders/、world-1/、world1/）各新增宏
+   VOXY_LOD_WATERREFRACT_BRIDGE（默认 1）和桥接块：对 isEyeInWater == 0
+   且 gnormal.b > 0 的像素执行
+     waterDeep = max(waterDeep, gnormal.b * VOXY_LOD_COLUMN_SCALE)
+   把 voxy_translucent.glsl / voxy_opaque.glsl 已经建模好的水柱喂回折射，
+   让原光影的折射公式原封不动地作用于 LOD 水面。判据与 composite2.fsh 既
+   有的 VOXY_LOD_WATERFOG_BRIDGE 完全同源：原版水/冰/玻璃在
+   gbuffers_water.fsh:549 对 colortex2.b 写硬编码 0.0，因此对无 LOD 补丁
+   的渲染是可证明的 no-op；LOD 玻璃同样写 0.0，不受影响。
+
+2) 水雾上限与原光影饱和点不一致
+   原光影 WaterFog() 的 fogDensity = 0.20，水柱在 ln(100)/0.20 = 23.03 处
+   可见度降到 1%（完全雾化）；旧上限 VOXY_LOD_MAX_COLUMN = 22.0 对应
+   1.2%，LOD 水面永远到不了原光影自己的"全雾"状态。
+
+   改动：三份 voxy_translucent.glsl / voxy_opaque.glsl 的
+   VOXY_LOD_MAX_COLUMN 由 22.0 改为 23.0。新值由原光影自身的雾参数直接推
+   导，LOD 水雾恰在原光影的饱和点封顶。其余水雾设置本就与原光影共用同一
+   WaterFog() 函数（fogDensity 0.20、waterFogColor、散射用的 1/1.3333 折
+   射率、pow 色调衰减），未改动；水柱公式
+   "SEA_DEPTH / sin(depression)" 也是原光影量测真实水柱的同一形式
+   （深度/ sin(俯角)），VOXY_LOD_SEA_DEPTH = 14.0 保留——它是海床深度的几
+   何假设，原光影没有对应常数（原版直接量测真实几何），想整体加重/减轻
+   LOD 水体仍调这一个值。
+
+   注意：折射率方面，焦散用的 1/1.3333 与水下视线用的 WATER_REFRACT_IOR
+   1.2 本来就是原光影自己的值（共享同一函数），本版未动。
+
+一键回退：把三份 composite3.fsh 的 VOXY_LOD_WATERREFRACT_BRIDGE 改为 0，
+并把三份 voxy_*.glsl 的 VOXY_LOD_MAX_COLUMN 改回 22.0，
+即为 v6 的行为。
+
+修订记录 (2026-11-27 · v8) — LOD 水体透明度使用真实水深（海底天光反推）
+--------------------------------------------------------------
+v7 把 LOD 水面接上了原光影的折射参数，但水柱输入仍是"假设海深 14 格"
+的建模值：可见度最高只有 exp(-14*0.20) ≈ 6%，LOD 水面在游戏里仍然是
+一整片不透明蓝绿，和渲染区块内"浅水见底"的观感完全对不上（实测截图
+确认无可见变化）。
+
+真正缺的是真实水深。它拿得到：
+
+  * 水阶段从不写 colortex1（gbuffers_water.fsh 跳过它，就是为了让水底
+    的光照贴图活下来），voxy_opaque.glsl 也以同样方式填充。所以水面像
+    素的 colortex1.g 保留的正是"海底的烘焙天光"。
+  * 原版天光每穿 1 格水衰减 1 级，所以海底的垂直深度 = 15 - 天光等级。
+    这正是原光影对原版水用 depthtex0/depthtex1 量测的同一个量。
+
+改动（三套维度同步：shaders/、world-1/、world1/）：
+
+  1) composite2.fsh：新增宏 VOXY_LOD_SKY_DEPTH（默认 1）。WaterFog 桥改
+     为：对 LOD 水像素，从 colortex1.g 反推海底天光（解码逆运算来自包
+     自己的光照贴图重映射 gbuffers_terrain.vsh:199：
+     sky = (c1.g + 1.05/32) * 15 / (33.75/32)），水柱 =
+     min(垂直深度 / sin(俯角), 23)。天光 < 1 级（深度超出天光可测范围，
+     即深海）直接映射到雾饱和深度 23.03，与原光影深水观感一致。
+     LOD 冰面保持原建模水柱（冰有自己的透光衰减）。焦散桥同步：焦散
+     回溯深度从固定 2.0 改为 min(真实垂直深度, 2.0)，浅水焦散聚焦行为
+     与原版一致。
+  2) composite3.fsh：折射桥同样改用真实水柱（同一个宏、同一个解码），
+     浅水 LOD 的折射/深水 mip 混合与渲染区块内一致。
+  3) voxy_translucent.glsl / voxy_opaque.glsl 的 colortex2.b 自 v8 起只
+     承担两个角色：LOD 水面标记（>0）和冰面水柱；数值本身不变。
+
+效果：LOD 水体的透明度梯度与渲染区块内一致——岸边浅水清澈见底（水底
+86% 的反照率本来就在 colortex0 里，只是之前一直被 6% 的可见度压住），
+深海保持原光影的饱和雾色；LOD/渲染边界两侧的同一片海连续无接缝。
+
+风险与回退：此方案依赖 Voxy 对 LOD 海底按原版规则烘焙天光（原版天光
+本身随水深衰减）。若某个 Voxy 版本烘焙的天光未含水衰减（海底全 15
+级），LOD 水会整体偏透明——把三份 composite2.fsh 与三份 composite3.fsh
+里的 VOXY_LOD_SKY_DEPTH 改为 0，即回退到 v7 的"建模海深 14"行为。
+
+修订记录 (2026-11-27 · v9) — LOD 水体剩余色差修正 + 水深微调旋钮
+--------------------------------------------------------------
+实测 v8：LOD 水已能见底，LOD/渲染边界两侧仍有一点色差/透明度差。
+v9 做两件事：
+
+1) 天光解码取整，消除系统性偏差
+   colortex1.g 反推天光等级时存在两种光图 UV 约定（level/15 与
+   (level+0.5)/16），浮点解码值随等级在半级范围内漂移，且取决于
+   Voxy 实际采用哪种约定。天光等级本身是整数，v9 在三份
+   composite2.fsh / composite3.fsh 的解码处统一
+   floor(clamp(解码值, 0, 15) + 0.5) 取整——两种约定下都精确还原
+   同一整级数，不再受约定选择影响。
+
+2) VOXY_LOD_SKY_BIAS 微调旋钮（新增于 Common.inc）
+   三份 Common.inc（shaders/、world-1/、world1/）顶部新增：
+     #define VOXY_LOD_SKY_BIAS 0.0
+   加到反推水深上：正数 = LOD 水更浑（视深更深），负数 = 更清。
+   若实测边界两侧仍整体差一档（LOD 略深/略浅），只改这一个数即可，
+   建议按 0.5 步长试起。composite2（水雾/焦散）与 composite3（折射）
+   的桥共用该值，Common.inc 每维度只有一份，改一处全局生效。
+
+剩余差异的固有来源（参数无法完全消除，属 LOD 渲染方式的固有限制）：
+  * LOD 海底反照率来自 Voxy LOD 图集，没有近景纹理细节与 AO，近岸
+    水底颜色质感与渲染区块内必有差异；
+  * 菲涅尔反射亮度随视角变化，LOD 水通常以更陡俯角观察，边界两侧
+    同一片海的反射亮度天然不同。
+
+一键回退：把三份 Common.inc 的 VOXY_LOD_SKY_BIAS 改回 0.0 即为 v8
+行为（取整是无偏修正，不建议单独回退）。
+
+修订记录 (2026-11-27 · v10) — LOD 远景屏幕空间阴影追踪正式启用（参数对齐原版）
+------------------------------------------------------------------------------
+本次针对"给 LOD 区块渲染添加原光影的环境光遮蔽和屏幕空间阴影追踪"做了全面核实，
+结论与改动如下。
+
+一、环境光遮蔽（SSAO）：核实为"已经生效、参数一致"，本次零改动。
+
+  原光影的 SSAO 是 composite.fsh 的 ENABLE_SSAO / GetAO()（8 射线，
+  radius = mix(0.15z, 0.8, 0.5)、zThickness = mix(0.15z, 1.0, 0.5)、pow 1.5），
+  结果存 colortex6.a，由 composite2 的 GetGI()/BilateralUpsample 上采样后乘在
+  天光 / 火把光 / 手持光上（composite2.fsh:2016/2042/2051/2056）。
+
+  LOD 像素从 v1 补丁起就在 colortex3.b 写入材质 ID 1（与 gbuffers_terrain 相同
+  编码），GetSkyMask 不会把它当成天空，所以 SSAO 对 LOD 像素一直按原版参数照常
+  计算，本次核实无任何静默拦截（深度、法线、材质 ID、半分辨率象限映射逐环验证）。
+
+  无法恢复的是另一路：原版把"平滑光照 AO"经 gl_Color 烘进反照率
+  （gbuffers_terrain.fsh:524 albedo *= color）。Voxy 的 LOD 数据不携带它——
+  官方 API 结构体 VoxyFragmentParameters 仅含 sampledColour / tile / uv / face /
+  modelId / lightMap / tinting / customId，没有 AO 字段，LOD 图集也不含烘焙 AO。
+  LOD 区块 1 格角落的烘焙级 AO 属数据层缺失，着色器侧无法以"参数一致"的方式补回
+  （v9 注记已作为固有限制提及）。可视的补偿是：远景 LOD 的几何在渲染边界附近是
+  块级精度的，SSAO 在该距离半径约 15 格，山脚/谷底的遮挡变暗正常出现。
+
+二、屏幕空间阴影追踪：v2.1 已让 LOD 走原版 ScreenSpaceShadow()，但本次核实其
+远景覆盖能力不足，正式启用加长版追踪。
+
+  原版 march 每步 ≈ 0.0129 × (0.28z + 0.5) 视空间单位，共 12 步——总可达距离在
+  z=170 处约 8 格、z=1000 处约 43 格。阴影贴图在 shadowDistance×1.4（默认 120×1.4
+  = 168 格）淡出后，高度超过这一可达距离的遮挡体（山体/悬崖）的投影完全追不到，
+  远景"没有影子"即源于此（v2.1 注记"远景照常工作"只对低矮遮挡体成立）。
+
+改动（仅 composite2.fsh，三套维度同步：shaders/、world-1/、world1/）：
+
+  1) VOXY_LOD_CONTACT_SHADOWS 0 → 1：重新启用 v1 编写、v2.1 关闭的接触阴影
+     march（ScreenSpaceShadowLOD，48 步、步长随距离按 2 像素/步自适应）。
+  2) 混合窗口 0.9~1.6 × shadowDistance → 1.35~1.7 × shadowDistance：v2 的窗口
+     与仍然活跃的阴影贴图重叠，同一遮挡体会被贴图和 march 双重变暗（v2.1
+     "观感不一致"反馈的可能来源）。阴影贴图的 shadowMult 从 shadowDistance×1.35
+     开始衰减、×1.4 归零（composite2.fsh:532），追踪 march 恰在这个窗口淡入，
+     交接连续。ScreenSpaceShadowLOD 内部窗口同步改为同一值。
+  3) 强度参数逐位对齐原版 ScreenSpaceShadow()：VOXY_SSS_STRENGTH 0.80 → 0.90
+     （= 原版 shadowStrength）、草 0.45 → 0.40（= 原版 mask.grass）、树叶
+     0.55 → 0.50（= 原版 mask.leaves）。步进/容差类参数（VOXY_SSS_STEPS 48、
+     VOXY_SSS_THICK_SCALE 0.010、VOXY_SSS_THICK_MAX 8.0）是让同一追踪算法在远
+     距真正够到遮挡物的几何参数，保留 v1 值。
+  4) 关键设计：混合分支作用于所有非天空像素（加载远景地形同样生效），不区分
+     LOD / 加载区块——渲染边界两侧同一深度取同一 mix 权重，结构上不存在
+     LOD/非LOD 接缝（v2.1 反馈的问题从设计上排除）。
+  5) 近景行为逐位不变：shadowDistance×1.35（默认 162 格）以内完全走原版路径，
+     草/树叶的屏幕空间阴影、阴影贴图软阴影均不受影响；v3 植物法线、v6~v9 水体
+     各桥不受影响。
+
+一键回退：把三份 composite2.fsh 的 VOXY_LOD_CONTACT_SHADOWS 改回 0，即为 v9
+行为（纯原版 ScreenSpaceShadow，远景追踪关闭）。
+
+已知限制：屏幕空间追踪只能命中"在屏幕内"的遮挡体（采样出屏即 break、保持受光），
+被地形自身挡住但不在视线屏幕内的影子仍由阴影贴图负责——这与原光影对加载区块的
+限制相同。若想让阴影贴图直接覆盖更远，可在光影设置里把 shadowDistance 调到 240
+（原版可调档位，阴影覆盖至 336 格），与本次改动叠加生效。
+
+
+
+修订记录 (2026-11-28 · v11-side) — LOD 侧面法线渲染修复
+--------------------------------------------------------------
+重做 v11 方向：撤销 normal map 细节法线，改为修复 LOD 方块侧面的法线。
+基于原始 v10 包重做（不含 v11 detail 补丁）。
+
+根因：v3 用 block id 猜 cross 植物，把 customId <= 0 一律当植物并把法线写成
+UP。Iris 无 block.properties 时用 pre-1.13 数值表，1.13+ 改名/新增的实体方块
+（深板岩/黑石/铜/泥等）customId 全是 <=0，于是它们的垂直侧面法线被写成 UP，
+侧面光照/反射全丢——远景看着像"侧面没法线"。
+
+改动（两份 patch，三套维度同步：shaders/、world-1/、world1/）：
+  1) voxy_opaque.glsl 新增宏 VOXY_LOD_SIDE_NORMAL（默认 1）+ 函数
+     voxyIsCrossPlantModel(uint modelId) = !modelIsShaded(modelData[modelId])。
+     modelIsShaded 是 Voxy block_model.glsl 里 (flagsA & 8u) 的原版 quad
+     shade/AO 位：shade=true=实体方块面，false=cross 植物。实体方块因此保留
+     voxyFaceNormal() 的真实几何法线（含侧面），camera-facing 修正照旧；只有
+     shade=false 的植物仍用 UP 法线并跳过翻转。旧的 v3 id 猜测保留在
+     #elif VOXY_CROSS_PLANT_UP_NORMAL 分支供回退。
+  2) voxy_translucent.glsl 同宏：冰/染色玻璃的垂直侧面保留真实几何法线，不做
+     camera-facing 翻转（对齐 gbuffers_water.fsh:542 对 isice+isStainedGlass
+     用 texNormal 从不翻转的行为）；水面 wave normal 与其翻转完全不动。宏放
+     在 shared block 之外，两份 patch 的 shared block 仍逐字节一致。
+  3) 回退：把两份 patch 的 VOXY_LOD_SIDE_NORMAL 改为 0 —— opaque 回到 v3 的
+     id 猜测，translucent 回到 v10 的全程翻转，即原始 v10 法线行为。
+  4) 三套维度 patch hash 一致；glsl-parser 预处理+语法解析通过；宏展开断言
+     侧面法线代码进入编译。
+
+已知限制：沿用 v3 的判定前提——Voxy 把 cross 植物烘成 6 面盒、用 shade=false
+标记；若某资源包把实体方块误标 shade=false，其侧面仍会用 UP 法线（属上游数据）。
+
+修订记录 (2026-11-28 · v12) — 树叶/玻璃等半透明方块侧面法线与材质对齐原光影
+----------------------------------------------------------------------
+反馈：远景树冠（截图）逆光下几乎全黑，近处与顶面正常。查证根因不只是法线
+方向：SEUS 近景给树叶写 materialID 3（gbuffers_terrain.vsh:268，橡树 18 /
+其它 161），触发 composite2.fsh:2086 的 `sunlight = 0.5`（背光树叶固定提亮）
+与 composite.fsh:493 的 SSS NdotL=0.5。LOD patch 此前把所有地形（含树叶）
+写成 matID 1（通用地形），树叶专用提亮从不生效 → 逆光侧面死黑。玻璃/冰的
+matID 7/8 本就正确；但冰/玻璃顶面仍做了原光影从不做的 camera-facing 翻转。
+
+改动（两份 patch，三套维度同步：shaders/、world-1/、world1/）：
+  1) voxy_opaque.glsl：新增宏 VOXY_LOD_CUTOUT_SIDE_NORMAL（默认 1）、
+     VOXY_LOD_MAT_ID_LEAF 3.0、voxyIsLeafId()（18/161，v3 诊断确认本包命中）。
+     树叶写 colortex3.b = (3.0+0.1)/255 → mask.leaves 生效 → 原光影的背光
+     提亮与 SSS 自动作用；并对树叶强制使用 voxyFaceNormal 的真实几何面法线
+     （侧面不丢），即使 Voxy 把该模型标成 shade=false 也不写成 UP。
+  2) voxy_translucent.glsl：同宏控制，冰/染色玻璃改为「所有面」都用几何
+     面法线且不做 camera-facing 翻转（对齐 gbuffers_water.fsh:542 对
+     isice+isStainedGlass 用 texNormal、从不翻转的行为）。v11-side 只对垂直
+     面跳过翻转，顶面仍翻；本版补齐。水面 wave normal 与其翻转完全不动。
+  3) 宏放在两份 patch 的 shared water block 之外，shared block 仍逐字节一致。
+  4) 一键回退：两份 patch 的 VOXY_LOD_CUTOUT_SIDE_NORMAL 改为 0 —— 树叶回
+     matID 1 + v11-side 法线，冰/玻璃回 v11-side 的仅垂直面不翻转。
+  5) 三套维度 patch hash 一致；glsl-parser 预处理+语法解析通过；宏展开断言
+     树叶 matID/法线 与 冰玻璃全向不翻转 均进入编译。
+
+已知限制：树叶识别靠 pre-1.13 的 18/161（本包 v3 诊断确认命中）；若某资源包
+把树叶换成别的 legacy 号，需同步扩 voxyIsLeafId()。1.13+ 树叶在本包经 Iris
+legacy 名映射仍落到 18/161，实测有效。背光提亮强度仍是原光影自身的 0.5，
+本版未改任何 composite 参数。
+
+修订记录 (2026-11-29 · v13) — LOD 投射阴影够到山体尺度 + 去掉淡入
+----------------------------------------------------------------------
+实测 v12（远视距 vs LOD 对比截图）：LOD 山体只有零碎小阴影，整体偏亮，
+且 162~204 格有一段由暗到亮的过渡带。两个根因、两个改动（仅
+composite2.fsh，三套维度同步：shaders/、world-1/、world1/）：
+
+1) 追踪步程够不到山体级遮挡体
+   旧 march 固定 2 像素/步 × 48 步，总行程在 400 格外仅 ~10-25 格；
+   而山体投影的光线要爬几十到几百格才能越过峰线，march 提前耗尽 →
+   大块投影全部漏掉，只剩贴图边缘的小阴影。
+   改动：步长从 ~2 像素起、按 VOXY_SSS_GROW=1.14 逐几何增长，一条光线
+   从树叶尺度扫到山体尺度（48 步总行程数百格，实际受屏幕边界截断）；
+   深度容差改为随本地步长伸缩 thick = step*1.25（下限 0.30），粗步不漏、
+   细步不糊。强度参数不动：0.90 / 草 0.40 / 树叶 0.50 仍逐位等于原版
+   ScreenSpaceShadow() 的 shadowStrength / mask.grass / mask.leaves。
+
+2) 淡入带
+   旧版混入窗口 shadowDistance*1.35 → 1.7（默认 162~204 格）铺了 42 格
+   渐变。改动：窗口收窄到 *1.35 → *1.40——正是阴影贴图自身 shadowMult
+   衰减到 0 的同一段（默认 162~168 格，约 6 格宽），追踪 march 在贴图
+   归零点即全额接管，不再有可见的渐变带；ScreenSpaceShadowLOD 内部的
+   mix(1.0, shadow, fade) 一并移除，函数恒定全额返回。
+
+可调参数（composite2.fsh · ScreenSpaceShadowLOD）：
+  VOXY_SSS_STRENGTH  0.90   阴影最深强度（= 原版 shadowStrength，勿动）
+  VOXY_SSS_STEPS     48     步进次数
+  VOXY_SSS_GROW      1.14   每步行程增长系数（调大够得更远、采样更粗）
+  VOXY_SSS_THICK     1.25   深度容差 = 本地步长 × 该系数
+  VOXY_SSS_FLOOR     0.30   深度容差下限（世界单位）
+
+远处大山投影仍有缺口 → 调大 GROW（如 1.20）或 STEPS（如 64）；
+出现不该有的黑斑/噪声 → 调小 THICK 或 GROW。
+近景（shadowDistance*1.35 以内）仍逐位走原版路径，草/树叶屏幕空间阴影、
+阴影贴图软阴影不受影响；v3/v6~v9/v12 各桥不受影响。
+
+一键回退：三份 composite2.fsh 的 VOXY_LOD_CONTACT_SHADOWS 改为 0，
+即纯原版 ScreenSpaceShadow 行为；或直接换回 v12 zip。
+
+修订记录 (2026-11-29 · v14) — LOD 投射阴影防漏光重写（参考 Sundial）
+----------------------------------------------------------------------
+实测 v13（城市远景截图）：部分建筑阴影缺失 → 漏光。两个根因：
+  a) 指数增长步长在中段跳得太大，薄遮挡体（墙体/树列）被整步跨过，
+     样本落在墙两侧都没落进容差 → 漏检；
+  b) 深度容差不感知掠射角：沿太阳方向几乎平行于墙面走的光线，每步
+     引起的视图深度变化远大于步长本身，1.25×步长的容差盖不住。
+
+参考 Sundial_Lite v1.2.0（Deferred11.frag screenSpaceShadow，"屏幕空间
+衔接阴影"）的做法重写 march（仅 composite2.fsh，三套维度同步）：
+
+  1) 均匀多段屏幕像素步进（段内等步长、段间无缝衔接，总跨度 ~752px）：
+       A 段 16 步 × 2px   —— 贴身接触/薄墙，逐像素精度
+       B 段 12 步 × 6px   —— 建筑尺度
+       C 段 12 步 × 18px  —— 山脊/丘陵尺度
+       D 段  8 步 × 54px  —— 山脉尺度
+     替代 v13 的指数增长：段内不会再"跨过"任何 ≥1px 的遮挡体。
+  2) 深度容差改为三取最大：
+       thick = max(step × 1.25, viewDirDiff × dist × 2.0, 0.30)
+     其中 viewDirDiff = fwidth(viewDir)（与原版 march 用的是同一信号）：
+     正常视角下 ≈ 1px 深度，掠射角下成倍放大，让贴墙光线也能命中。
+  3) 强度与交接不变：0.90 / 草 0.40 / 树叶 0.50 逐位等于原版；
+     混入窗口仍为 shadowDistance*1.35 → 1.40（贴图归零点全额接管，无淡入带）。
+
+可调参数（composite2.fsh · ScreenSpaceShadowLOD）：
+  VOXY_SSS_STRENGTH  0.90   阴影最深强度（= 原版 shadowStrength，勿动）
+  VOXY_SSS_STEPS     48     四段总步数（改动需同步 if 阶段划分）
+  VOXY_SSS_THICK     1.25   深度容差 = 本地步长 × 该系数
+  VOXY_SSS_FLOOR     0.30   深度容差下限（世界单位）
+  VOXY_SSS_GRAD      2.0    掠射角容差放大系数（0 = 关闭，回 v13 行为）
+
+仍有漏光 → 调大 VOXY_SSS_GRAD（如 3.0~4.0）；
+远景山体投影变弱/变短 → 把 D 段步数加大（i<40 改 i<36，相应 D 段 12 步）；
+整体发黑/假阴影 → 调小 THICK（1.25→1.0）或 GRAD（2.0→1.0）。
+
+已知限制：被地形自身挡住但不在屏幕内的影子仍无法追踪（出屏即保持受光，
+与 Sundial、原光影的限制一致）；Sundial 对 LOD 用负深度编码 + 专用
+vxDepthTexOpaque 采样，我们依赖 Voxy 写入主深度缓冲的 LOD 几何，若某
+Voxy 版本的 LOD 深度与原版投影不一致，需改用 vxDepthTex 通路（当前版本
+实测深度/法线/材质 ID 均正常，无需）。
+
+一键回退：换回 v12/v13 zip，或三份 composite2.fsh 的
+VOXY_LOD_CONTACT_SHADOWS 改为 0。
+
+修订记录 (2026-11-29 · v15) — 轮廓穿越检测，补掉建筑背后最后一批漏光
+----------------------------------------------------------------------
+实测 v14 反馈：LOD 建筑后面的阴影仍漏光。剩余根因：掠射角下太阳光线
+穿墙时，相邻两样本间的视图深度跳变可达步长的几倍到几十倍，任何固定
+容差（step×1.25 / viewDirDiff×dist×GRAD）都盖不住，hit 测试漏检。
+Sundial 用"怪物级 LOD 容差"（0.5×viewLength，世界尺度数百格）硬吃同
+一问题——本质是把命中判据退化成"这段光线扫过了遮挡体的屏幕轮廓"。
+
+v15 采用更精准的等价方案（仅 composite2.fsh，三套维度同步）：
+  轮廓穿越检测——记录上一样本的 diff，当
+      prevDiff < thick  且  diff >= thick
+  （从"光线在几何前方"跳到"光线深陷几何后方"）判定为一次遮挡：
+  光线恰好从某表面背后穿过，按一次命中计（shadow ×= 1-strength），
+  不随后续样本叠加。细命中（diff < thick）逻辑不变。
+
+效果：掠射墙面、薄片建筑、树列等"跨步漏检"场景被穿越检测兜住；
+多次穿越各自计一次，阴影深度仍以原版强度（0.90/0.40/0.50）为准。
+
+已知代价（可接受）：视角方向上位于光线与相机之间的旁侧高物（非日向
+遮挡体）在轮廓穿越时也可能计一次命中——与 Sundial 的怪物容差同类
+取材，TAA 平滑后表现为轻微加深，可通过调小 GRAD 缓解。
+
+参数不变：VOXY_SSS_STRENGTH/STEPS/THICK/FLOOR/GRAD 含义同 v14；
+一键回退：换回 v14/v13/v12 zip 或 VOXY_LOD_CONTACT_SHADOWS 改 0。
+
+修订记录 (2026-11-29 · v16) — 取消阴影距离边界的过渡效果（用户要求，首次偏离原版）
+----------------------------------------------------------------------
+用户反馈：阴影距离边界处"原光影那种过渡效果"要去掉。v16 前的边界行为
+= 原光影 shadowMult 线性衰减（shadowDistance*1.4 前约 6.7 格内 1→0）
++ v13 交接混入窗口（*1.35→*1.40）叠加，形成一段可见的减弱带。
+
+改动（仅 composite2.fsh，三套维度同步）：
+  1) CalculateSunlightVisibility()：shadowMult 由线性衰减改为硬阶跃——
+       shadowMult = 1.0f - step(shadowDistance * 1.4f, distance)
+     阴影贴图覆盖范围内全额强度，越界即 0；fademult 变量删除。
+  2) ScreenSpaceShadow()：交接窗口整个移除，改硬交接——
+       if (length(origin.xyz) >= shadowDistance * 1.40) return ScreenSpaceShadowLOD(...)
+     径向距离与 shadowMult 的 distance 同一度量，边界严格对齐；
+     ScreenSpaceShadowLOD 全额返回（v15 轮廓穿越检测不变）。
+
+行为：阴影贴图全额用到边界 → 追踪 march 边界外全额接管，中间无任何
+渐变。代价：两套系统在边界处若对同一遮挡体判断不一致，会出现一条
+硬接缝线（原来是渐变掩盖）；低太阳仰角时阴影贴图实际几何覆盖早于
+*1.4（cos 仰角因子），该空档带与原光影行为相同，未处理。
+
+注意：这是本补丁线第一次按用户要求偏离原光影代码（此前除 LOD 桥外
+均逐位保留原版）。回退：换回 v15 zip，或三份 composite2.fsh 的
+VOXY_LOD_CONTACT_SHADOWS 改 0（shadowMult 硬阶跃仍保留，需手动还原
+该行才回纯原版）。
+
+================================================================================
+v17 - Leaves keep vanilla contact-march shading outside the shadow map
+================================================================================
+Request: "阴影渲染距离外面的树叶（包括lod区块）也有和原版树叶一样的侧面法线渲染效果"
+(foliage beyond the shadow distance rendered as flat dark blobs, no per-face shading)
+
+Root cause
+----------
+- Vanilla marks leaves translucent in the shadow pass (shadow.fsh: matID 3/4 ->
+  shadowNormal = 0, NdotL = 1, colored shadow) and the leaf pixel's sunlight is a
+  constant 0.5 (composite2.fsh:2111) with NO N.L term. The bright/dark per-face
+  variation users see on foliage therefore comes entirely from the
+  ScreenSpaceShadow() contact march: 12 steps, ~50px screen span, strength 0.5
+  for leaves - only foliage within a few world blocks of the face darkens it.
+- v16 handed ALL pixels beyond shadowDistance*1.4 to ScreenSpaceShadowLOD().
+  That march spans ~752 screen px (four pixel phases 2/6/18/54) and counts every
+  foliage layer between the face and the sun (v15 silhouette rule included), so
+  a leaf face inside a distant crown took 3-6 hits at 0.5 each -> sunlight ~0.06.
+  Crown exteriors and side faces went black: the "side normal" look vanished
+  exactly where the shadow map ends.
+
+Change (ScreenSpaceShadow() in composite2.fsh, all three dimension copies)
+--------------------------------------------------------------------------
+The LOD handoff now excludes leaf pixels:
+
+    if (length(origin.xyz) >= shadowDistance * 1.40 && mask.leaves < 0.5)
+        return ScreenSpaceShadowLOD(origin, normal, mask);
+
+Leaf pixels at EVERY distance now run the vanilla 12-step contact march
+(strength 0.5, ~50px span) - identical to vanilla foliage inside the shadow
+region. Beyond the map edge CalculateSunlightVisibility() returns vec3(1.0)
+for them (result = mix(vec3(1.0), result, shadowMult), shadowMult = 0 there),
+so the distant-leaf sun term == vanilla distant foliage: 0.5 * contact march.
+Works for real chunks AND Voxy LODs: voxy_opaque.glsl writes
+(VOXY_LOD_MAT_ID_LEAF + 0.1)/255 = 3.1/255 to colortex3.b, which quantizes to
+3/255 in the 8-bit target, decodes to 3.0 and hits GetMaterialMask(3, ...).
+
+Non-leaf pixels keep the hard handoff: shadows cast BY distant trees onto the
+ground still come from the long LOD march - unchanged since v14/v15/v16.
+Note: deep-crown faces just past the map edge are contact-shaded (like vanilla
+distant foliage), which can read slightly brighter than faces just inside the
+edge that the shadow map still covers; that step is inherent to vanilla's
+own behavior at its map edge.
+
+Rollback: delete the '&& mask.leaves < 0.5' term in ScreenSpaceShadow().
+
+================================================================================
+v18 - Grass/flowers/crops keep vanilla contact-march shading (plants join v17)
+================================================================================
+Request: "同样为草/花和其他方块添加这个效果" (extend v17's foliage treatment to
+grass/flowers and the remaining vegetation material)
+
+Material coverage audit (gbuffers_terrain.vsh)
+----------------------------------------------
+matID 2 (grass) = ALL plant blocks: tall grass (31), flowers (37/38), double
+plants (175), wheat/crops (59), Biomes O' Plenty plants (1920/1921/1925), plus
+the grass-block slanted side overlay special case. Grass-block TOP faces and
+all regular terrain are matID 1 and are NOT affected - distant meadows keep
+receiving long-range cast shadows (mountain/building shadows) unchanged.
+matID 3 (leaves) was already handled in v17. There are no other vegetation
+materials in SEUS - vegetation coverage is now complete.
+
+Change 1 - ScreenSpaceShadow() handoff (composite2.fsh, all three copies)
+-------------------------------------------------------------------------
+    if (length(origin.xyz) >= shadowDistance * 1.40 && mask.leaves < 0.5 && mask.grass < 0.5)
+Plant pixels (matID 2) beyond the shadow map now run the vanilla 12-step
+contact march at strength 0.40 (the march's own plant strength) - identical to
+vanilla plants inside the shadow region. Beyond the map edge
+CalculateSunlightVisibility() returns vec3(1.0) for them (mix with shadowMult=0),
+so the distant-plant sun term == vanilla distant plants: OrenNayar(per-face
+normal) * 0.4-strength contact march. [CORRECTED v28: near plants carry
+per-face horizontal normals (facingUp < 0.9 in the matID code), NOT up
+normals - the original up-normal claim here was an unverified assumption.] Distant bushes/flowers no longer get flattened
+by the long LOD march (0.4^n compounding over the whole 752px span).
+
+Change 2 - voxy_opaque.glsl: LOD cross plants write matID 2
+-----------------------------------------------------------
+Previously LOD terrain wrote matID 1 for everything except leaves, so any
+cross-plant geometry Voxy baked (grass/flowers/crops) was shaded as generic
+terrain (0.9-strength LOD march, no up-normal plant path). Now:
+    #define VOXY_LOD_MAT_ID_PLANT 2.0
+    terrainMatId = isLeaf ? 3.0 : (isCrossPlant ? 2.0 : 1.0)
+using the existing voxyIsCrossPlantModel(parameters.modelId) flag (v11), so
+LOD plants share the real plants' full path: per-face normals, plant strength,
+vanilla contact march (via the v18 handoff exclusion).
+
+Non-plant pixels keep the hard handoff: distant tree/building shadows cast
+onto the ground are unchanged (v14/v15/v16/v17 behaviour intact).
+
+Rollback: delete the '&& mask.leaves < 0.5 && mask.grass < 0.5' terms in
+ScreenSpaceShadow(); revert the terrainMatId expression in voxy_opaque.glsl.
+
+================================================================================
+v19 - Foreground-misfire cap: opaque/transparent/translucent surfaces fixed
+================================================================================
+Request: "不透明方块、透明方块和半透明方块也要" (extend the vanilla-look
+treatment to opaque, transparent and translucent blocks)
+
+Design decision
+---------------
+Those materials are NOT excluded from the LOD march (unlike leaves/plants in
+v17/v18): in vanilla, opaque/transparent/translucent surfaces DO receive cast
+shadows from the shadow map, and the LOD march is exactly the screen-space
+replacement for that beyond the map's edge. Excluding them would have deleted
+every distant tree/building shadow (the entire v13-v16 feature).
+
+The real defect was found in the v15 silhouette rule instead:
+    else if (prevDiff < thick) -> hit, with NO upper bound on diff.
+Any FOREGROUND object (much nearer to the camera than the ray point) entering
+the ray's 752px screen path also produces a small-prevDiff -> huge-diff jump
+and was counted as occlusion: distant terrain, buildings, glass and water
+picked up camera-dependent dark blobs (0.9-strength compound hits), diverging
+from vanilla. This was a v15 regression (v14's plain slab could not misfire on
+foreground objects because their diff vastly exceeds the slab).
+
+Change (ScreenSpaceShadowLOD in composite2.fsh, all three copies)
+-----------------------------------------------------------------
+    const float VOXY_SSS_SIL = 0.2;                       // fraction of view distance
+    float silMax = max(8.0, dist * VOXY_SSS_SIL);
+    ...
+    else if (prevDiff < thick && diff < silMax)
+        shadow *= 1.0 - strength;                         // silhouette crossing
+A real grazing wall pierced between two samples only jumps within ~0.2x of the
+view distance (at 45 deg sun ~0.5-1.5 step lengths; at 10 deg sun a few step
+lengths); a foreground object is always farther away than that (its diff
+approaches the full view distance), so the cap separates the two cases:
+ - real silhouette crossings still count (v14/v15 anti-leak intact)
+ - foreground misfires are ignored -> distant opaque/transparent/translucent
+   surfaces shade like vanilla: lit unless genuinely shadowed by long-range
+   casters, with no camera-dependent blobs.
+Material routing stays as audited in v17/v18: leaves/plants -> vanilla contact
+march; everything else -> LOD march (now misfire-free).
+
+Tuning: VOXY_SSS_SIL 0.2 = jump cap as fraction of view distance. Raise it if
+grazing-wall leaks return at very low sun angles; lower it if dark blobs still
+appear near tall foreground geometry.
+
+================================================================================
+v20 - Foliage ignores the shadow map: radial brightness ring removed
+================================================================================
+Request: "剔除远光影的这种 以自身为中心，施加一个半径的阴影变化，这种效果会导致
+视野内阴影不合理" (screenshot: dark canopy patch whose edge moves with the
+player - a radial ring artefact)
+
+Root cause
+----------
+Foliage brightness depended on the distance to the player:
+ - INSIDE shadowDistance*1.4: leaf/plant pixels sampled the shadow map, and the
+   map's hard depth self-occlusion (every canopy layer above writes depth -
+   shadow.fsh marks leaves translucent for COLOR, but shadowtex0 depth still
+   occludes) darkened interior canopy faces;
+ - OUTSIDE: v17/v18 foliage runs the contact march only -> brighter.
+The hard handoff (v16) turned that difference into a sharp radial ring of
+radius shadowDistance*1.4 centred on the player, walking with the camera.
+
+Change (CalculateSunlightVisibility in composite2.fsh, all three copies)
+------------------------------------------------------------------------
+    if (mask.leaves > 0.5 || mask.grass > 0.5)
+        return vec3(1.0f);
+Foliage NEVER samples the shadow map at any distance: shadow == 1.0 * contact
+march everywhere (the v17/v18 outside behaviour, now global). Canopy depth
+shading comes solely from the 0.5/0.4-strength contact march, so brightness
+depends only on the leaves' own geometry - not on player distance. The ring
+is gone.
+
+Unaffected
+----------
+- Colored shadows cast BY foliage onto the ground: sampled by ground pixels,
+  which still run the shadow map (foliage still renders into it as a caster).
+- v17/v18 contact-march routing (leaves/plants never take the LOD march).
+- Terrain/building shadows received by non-foliage surfaces: unchanged.
+
+Side effect (intended): canopy interiors NEAR the player are now brighter than
+before (they were shadow-map self-occluded) - uniform with distant foliage,
+which is exactly the "vanilla beyond-shadow-distance look" the user asked for.
+
+Rollback: delete the early-return block in CalculateSunlightVisibility().
+
+================================================================================
+v20 REVERTED (2026-11-29) - source tree restored to the v19 state
+================================================================================
+User request: "退回上一版，并恢复：先前的取消原光影阴影距离那种过度效果的设置".
+The v20 early-return (foliage skipping the shadow map) was removed from all
+three composite2.fsh copies. The v16 no-fade settings are verified intact:
+  shadowMult = 1.0f - step(shadowDistance * 1.4f, distance)   (hard cut, no ramp)
+  handoff at shadowDistance*1.40 (excluding leaves/plants per v17/v18)
+Active version line: v16 no-fade + v17 leaf contact march + v18 plant contact
+march + v19 silhouette cap. The deployed v19 zip on D: is the target package.
+
+================================================================================
+v21 - Foliage ignores foliage casters only (softened v20, ring gone, layers kept)
+================================================================================
+Request: "可以试试（the softened variant），但是 v19 包的 v16 取消阴影距离过渡的设置
+还是要还原" - apply the compromise, keep the v16 no-fade settings untouched.
+
+Mechanism
+---------
+shadow.fsh gives leaf/plant casters a ZERO shadow normal; that normal is
+encoded into shadowcolor1.rgb as (0.5, 0.5, 0.5). Terrain and building casters
+write their REAL normal (top face (0.5, 1.0, 0.5), sides differ). The receiver
+can therefore identify WHAT occludes it:
+
+    if (mask.leaves > 0.5 || mask.grass > 0.5)
+    {
+        vec3 occluderNormal = texture2DLod(shadowcolor1, worldposition.st, 0).rgb;
+        if (dot(abs(occluderNormal - vec3(0.5)), vec3(1.0)) < 0.02)
+            shading = 1.0;
+    }
+
+Effect
+------
+- Leaf/plant receivers no longer get hard-darkened by canopy layers above
+  (the radial ring at shadowDistance*1.4 is gone) - foliage brightness is
+  distance-independent, canopy depth shading comes from the contact march
+  (0.5/0.4 strength), consistent inside AND outside the shadow distance.
+- Terrain/building shadows cast ONTO foliage are KEPT (real-normal occluders
+  fail the zero-normal test).
+- The v16 no-fade settings are byte-identical to v19:
+  shadowMult = 1.0f - step(shadowDistance * 1.4f, distance) and the hard
+  handoff at shadowDistance*1.40 - verified by assertions in all three copies.
+- Foliage cast onto the ground still writes colored shadows (ground pixels
+  keep sampling the map normally).
+
+Note: the world-1/world1 copies of CalculateSunlightVisibility are an older
+variant without the clampFactor step; the block there is inserted before
+"vec3 result = vec3(shading);" instead (same semantics). Threshold 0.02 vs
+8-bit quantization (1/255 = 0.004) leaves ample margin; a terrain top-face
+normal encodes 0.5 away from the test value, so no false positives.
+
+Rollback: delete the v21 block in CalculateSunlightVisibility (all 3 copies).
+
+================================================================================
+v22 - Vanilla shadow-distance fade restored (v21 reverted, v19 as the base)
+================================================================================
+Request: "我现在只需要你用v19恢复阴影距离过渡" - go back to the v19 state and
+restore the vanilla shadow-distance fade.
+
+Changes (composite2.fsh, all three copies)
+------------------------------------------
+1. v21 reverted: the foliage occluder-normal softening block is removed.
+2. The v16 hard step is replaced by the ORIGINAL vanilla fade, copied VERBATIM
+   from the pristine pack (including the fademult line and comments, CR->LF
+   normalized):
+
+       float fademult = 0.15f;
+       shadowMult = clamp((shadowDistance * 1.4f * fademult) - (distance * fademult), 0.0f, 1.0f);
+
+   Behaviour: full shadows until shadowDistance*1.4 - 6.67 blocks, then a
+   LINEAR fade to zero over those last 6.67 blocks, reaching 0 exactly at
+   shadowDistance*1.4. The original "fade band" the user asked to remove in
+   v16 is back on purpose: the hard cut read as a radius-shaped shadow change
+   walking with the player; the vanilla fade is the smooth reference.
+
+Kept from the v17-v19 line (all verified by assertions):
+ - handoff at shadowDistance*1.40 excluding leaves/plants (contact march)
+ - v19 silhouette depth cap (silMax)
+ - voxy plant/leaf material routing
+The LOD march takes over exactly where the fade reaches zero, so the shadow
+map hands off at its true coverage edge.
+
+Rollback: put the v16 step line back (see the v16 chapter) / re-deploy v19.
+
+================================================================================
+v23 - v15 soft handoff restored (blended LOD march take-over)
+================================================================================
+Request: "[v19 screenshot] vs [v15 screenshot] - 我要求回到v15这种渐变过渡"
+(after v22 only the shadowMult ramp was back, the take-over was still v16's
+instant switch, so the fade band still did not look like v15)
+
+What v15 actually did (recovered verbatim from the v15 backup zip)
+------------------------------------------------------------------
+    float lodStart = shadowDistance * 1.35;   // handoff opens where shadowMult starts fading
+    float lodEnd   = shadowDistance * 1.40;   // shadowMult == 0 here; traced march full weight
+    float lodFade  = clamp((-origin.z - lodStart) / max(lodEnd - lodStart, 1.0), 0.0, 1.0);
+    if (lodFade > 0.0 && mask.leaves < 0.5 && mask.grass < 0.5)
+    {
+        return mix(shadow, ScreenSpaceShadowLOD(origin, normal, mask), lodFade);
+    }
+The vanilla shadow map fades to 0 across its own ramp (1.35->1.40 xSD, restored
+in v22) and the traced march BLENDS in across exactly the same window: shadow =
+shadowMap(fading) x mix(vanilla contact march, LOD march, lodFade). Shadows
+cross the distance boundary smoothly, no hard ring, no pop-in.
+
+v23 = v15 handoff structure + the later fixes kept:
+ - v17/v18: foliage (matID 2/3) never blends - stays on the vanilla march at
+   every distance (inside the window it just gets the fading shadow map times
+   the contact march, which fades out smoothly with the ramp).
+ - v19: silhouette depth cap (silMax) stays active inside the LOD march, so
+   restoring the blend does not bring back the foreground misfire blobs.
+ - v22: original shadowMult fade ramp (fademult 0.15) - identical to v15.
+
+Rollback: v19 zip (hard handoff) / v15 zip (no foliage routing, no cap).
+
+================================================================================
+v24 - foliage receivers get long-range LOD cast shadows (grass/flowers under
+      tree crowns / hills / buildings are no longer sun-bright)
+================================================================================
+Request: "[screenshot] 修复lod阴影下草、花等植物太亮的问题"
+
+Root cause: since v17/v18 the handoff excludes leaf/plant pixels (matID 2/3)
+from the LOD march entirely - they only ever get the vanilla 12-step contact
+march, which sees at most ~2 px-per-step x 12 steps of screen space. A distant
+tree crown, hillside or building casting a shadow onto a meadow lives far
+outside that window, so foliage sitting inside a LOD cast shadow stayed lit
+while the ground beneath it went dark (v23 screenshot: bright grass under the
+tree-line shadow).
+
+v24 change (composite2.fsh, all three variants)
+-----------------------------------------------
+handoff:
+    if (lodFade > 0.0)
+    {
+        float lodShadow = ScreenSpaceShadowLOD(origin, normal, mask);
+        if (mask.leaves > 0.5 || mask.grass > 0.5)   // v24
+            return shadow * lodShadow;                // contact march x LOD march
+        return mix(shadow, lodShadow, lodFade);
+    }
+Foliage = vanilla contact march (keeps the v17/v18 per-face self-shading look)
+MULTIPLIED with the traced march (adds the long-range cast shadows). Non-foliage
+pixels keep the v23 blended handoff unchanged.
+
+Inside ScreenSpaceShadowLOD for foliage receivers:
+ - occluder classification: texture2D(composite, proj.xy).b * 255.0 gives the
+   occluder's encoded matID (2 = cross plant, 3 = leaf; written by
+   voxy_opaque.glsl since v11/v18, same buffer the receiver's own matID comes
+   from). Non-foliage occluders (terrain, buildings, water) hit exactly like
+   before - tree-crown / mountain / building shadows apply at full strength.
+ - a CONTINUOUS foliage occluder counts ONCE: prevInFoliageBlock tracks runs of
+   leaf/plant samples; a run entering the ray darkens by one step (1 - strength)
+   instead of compounding (1 - 0.9)^n, which would black out foliage looking
+   through distant vegetation.
+ - foliage occluders nearer than VOXY_LOD_FOLIAGE_MIN_DIST (4.0 world units)
+   are ignored entirely - that range belongs to the vanilla contact march, and
+   skipping it here avoids double-darkening the receiver's own bush/leaf clump.
+ - strength special-cases removed (was grass 0.40 / leaves 0.50): foliage now
+   darkens under long-range shadows at the same 0.90 as the ground beneath it,
+   so a shadow edge crossing a meadow stays continuous across grass tufts.
+
+Assertion-verified on all three variants: brace delta +2 (occluder-classify
+block + else-if block), foliageReceiver x4, occluderIsFoliage x5,
+prevInFoliageBlock x3, marched x5, VOXY_LOD_FOLIAGE_MIN_DIST x2, occluderMat x3,
+grass/leaves strength specials gone, v17/v18 exclusion comment gone.
+
+Tuning points:
+ - VOXY_LOD_FOLIAGE_MIN_DIST (composite2.fsh, default 4.0): how far from the
+   receiver foliage occluders start counting in the traced march.
+ - strength: back to the shared VOXY_SSS_STRENGTH (0.90); set per-material
+   specials again if foliage should shade lighter under crowns.
+
+Rollback: v23 zip (foliage receivers never enter the LOD march).
+
+================================================================================
+v25 - foliage min-blend (fixes: grass still bright under LOD shadows from the
+      other angle / under tree crowns)
+================================================================================
+Request: "[image1] 这个角度修好了，但是另外的角度没有修好 [image2]"
+
+Root cause (v24 residual): the LOD march skipped foliage occluders nearer than
+VOXY_LOD_FOLIAGE_MIN_DIST (4.0 units) for foliage receivers, leaving that band
+to the vanilla contact march - whose grass strength is only 0.40. A tree crown
+hovering 2-4 units above a tuft darkened it by ~40% while the SAME crown shaded
+the ground next to it to 0.1 (ground receivers have no MIN_DIST gate, they hit
+the regular branch). Image 1's shadows come from hills/buildings (non-foliage
+occluders, regular branch), so that angle looked fixed; image 2's tufts sit
+under crowns, inside the skipped band.
+
+v25 change (composite2.fsh, all three variants)
+-----------------------------------------------
+handoff (foliage receivers only):
+    return min(shadow, lodShadow);    // was: shadow * lodShadow
+Occlusion is not additive - a pixel shaded by the traced march should not be
+re-darkened by the contact march on top. Taking the darker of the two:
+ - crown undersides 2-4 units above grass: contact 0.4-0.6 vs LOD 0.1 -> 0.1,
+   matching the ground beneath the same crown (image 2 fixed).
+ - self-occlusion < 2 units: LOD march still ignores it (MIN_DIST now 2.0),
+   min() keeps the soft contact-march value -> v17 look fully preserved.
+ - image-1 style distant cast shadows: contact march is out of span (1.0),
+   min() returns the LOD value unchanged -> approved look untouched.
+Non-foliage receivers keep the v23 blended handoff (mix by lodFade).
+
+VOXY_LOD_FOLIAGE_MIN_DIST: 4.0 -> 2.0. Under the old product combination the
+overlap band would double-darken; under min() it is harmless, so 2.0 only needs
+to clear the receiver's own clump radius.
+
+Tuning points:
+ - VOXY_LOD_FOLIAGE_MIN_DIST (2.0): raise if a receiver's own leaves ever get
+   too dark (they would then be counted by the LOD march's single-step rule).
+ - foliage min() uses the LOD march's uniform strength (0.90); crown shadows on
+   foliage now match ground shadows exactly.
+
+Rollback: v24 zip (product combination, MIN_DIST 4.0).
+
+================================================================================
+v26 - grass crown probe inside the shadow map region (grass right below a crown
+      stays sun-lit while the ground around it goes dark)
+================================================================================
+Request: "[image] 树下的草还是发亮，是不是侧面法线的原因"
+
+Diagnosis
+---------
+Not the side normals. Two hard facts from code inspection:
+ - grass normals are UP (vanilla cross-plant normals; v18 notes), and the
+   "side-normal look" on foliage comes entirely from the contact march's
+   per-face variation - there is no per-face normal on plants in this pack.
+ - The shadow-map region was verified BYTE-IDENTICAL to pristine
+   (CalculateSunlightVisibility, ScreenSpaceShadow, main sunlight composite -
+   full-function diffs against the original zip). shadowDistance = 80.0 in the
+   user's settings, so the screenshot scene (~20-40 units away) is far inside
+   the 108-unit fade start; v24/v25 machinery does not run there at all.
+
+The real mechanism: the shadow map's crown shadow is a PROJECTION along the
+sun direction. At 50+ degrees elevation a 6-8 unit crown casts its shadow
+4-7 units to the side, so the ground DIRECTLY UNDER the crown receives no
+shadow (or only edge penumbra), and the shadow edge recedes another
+0.5-1 unit at grass-top height. Grass right below a crown is sun-lit while
+the ground a few units away is dark - vanilla SEUS behaviour, but far more
+noticeable now that the far-LOD grass is properly dark (v24/v25), and the
+colored-shadow branch in CalculateSunlightVisibility is dead code
+(shadowcolor1.a = skylight*0.8+0.2 >= 0.2, so the "< 0.1" test never passes),
+which keeps the crown shadow a hard-edged solid blob.
+
+v26 change (composite2.fsh, all three variants)
+-----------------------------------------------
+handoff, grass receivers now branch BEFORE the lodFade test:
+    if (mask.grass > 0.5)
+    {
+        float lodShadow = ScreenSpaceShadowLOD(origin, normal, mask);
+        return min(shadow, lodShadow);
+    }
+    if (lodFade > 0.0) { ... leaves keep the v25 min; terrain keeps the mix ... }
+The probe ray goes from the grass tuft toward the sun and hits the crown
+overhead DIRECTLY - independent of the shadow map's displacement. Effects:
+ - grass under a crown: contact march (0.4^k soft self-shading) min probe
+   (0.1 single-step per continuous foliage run) -> 0.1, matching the
+   shadowed ground around it.
+ - grass in the open: probe finds nothing -> 1.0; min() degrades to the
+   vanilla contact march -> the v17 soft per-face look is fully preserved.
+ - leaves: unchanged (v25 LOD-region min only - inside the crown the probe
+   would darken the tree's own canopy and destroy the v17 side-normal look).
+ - terrain: unchanged.
+
+VOXY_LOD_FOLIAGE_MIN_DIST: 2.0 -> 1.5. Low crown undersides (2-2.5 units
+above a tuft) must count now that the probe runs at short distances; overlap
+with the contact march stays harmless under min() (darker wins, no product).
+
+Performance: the 48-step probe runs only on grass pixels (mask.grass), a
+fraction of the frame; foliage pixels in dense meadows pay ~4x the 12-step
+contact march they already ran. Remove the grass branch in the handoff to
+revert to v25 behaviour.
+
+Rollback: v25 zip (no in-region probe, MIN_DIST 2.0).
+
+================================================================================
+v27 - lifted crown probe (residual lit grass right under crown undersides)
+================================================================================
+Request: "[image1 v26] 还是有一点点，但是比以前好点了，[image2 v25] 继续修改"
+
+v26 residual mechanism
+----------------------
+In near-top-down views the probe ray's screen path barely moves, so the tuft's
+own leaves and the crown above them sit on the SAME screen spot - every sample
+there hits foliage with diff > 0 and there is NO air sample between the tuft
+run and the crown run. prevInFoliageBlock therefore stays true across both,
+the whole path counts as ONE self-occlusion run whose start is marched ~0.1
+units, VOXY_LOD_FOLIAGE_MIN_DIST ignores it entirely, the probe returns 1.0
+and min() falls back to the contact march's 0.4^k -> half-dark tufts exactly
+under crown undersides. Tufts whose rays DO get an air sample (angled views /
+offset screen paths) were fixed by v26 - hence "比以前好点了".
+
+v27 change (composite2.fsh, all three variants)
+-----------------------------------------------
+handoff grass branch lifts the probe origin 1.25 units along world up before
+marching:
+    vec3 probeOrigin = origin + mat3(gbufferModelViewInverse) * vec3(0.0, 1.0, 0.0) * 1.25;
+    float lodShadow = ScreenSpaceShadowLOD(probeOrigin, normal, mask);
+The ray now starts in the air layer below the crown:
+ - the tuft's own leaves are geometrically out of the ray's path - no self run,
+   no merging possible, at ANY camera angle;
+ - a crown underside ~2 units above ground starts its run ~0.8 units out ->
+   VOXY_LOD_FOLIAGE_MIN_DIST drops 1.5 -> 0.5;
+ - open-ground tufts: the lifted ray travels through air, probe = 1.0, min()
+   degrades to the vanilla contact march -> the v17 soft per-face look is
+   untouched;
+ - flowers / double plants: same matID 2 path, same lift works (tall double
+   plants' own upper half starts a run at ~0.1 and is still ignored).
+Leaves and terrain callers keep the un-lifted origin (v25/v26 behaviour).
+Note: mat3(gbufferModelViewInverse) is the view->world rotation, so the lift
+is along true world up regardless of camera pitch.
+
+Rollback: v26 zip (in-region probe without lift, MIN_DIST 1.5).
+
+================================================================================
+v28 - foliage pixels with back-facing normals keep probing (last residual)
+================================================================================
+Request: "[image v27] 还是有点"
+
+v27 residual mechanism
+----------------------
+ScreenSpaceShadowLOD() opens with `if (NdotL <= 0.0) return 1.0;` - an
+optimization valid only when the receiver's sunlight term is zero for
+back-facing normals. True for terrain (OrenNayar -> 0), FALSE for this pack's
+foliage:
+ - near cross plants carry PER-FACE normals: the terrain matID code
+   (gbuffers_terrain.vsh) tags a plant with `facingUp < 0.9`, i.e. horizontal
+   face normals - NOT up normals as the v18 chapter assumed (that holds only
+   for Voxy LOD plants);
+ - terrain.fsh does not flip normals for back faces, and cross plants render
+   double-sided - roughly half of all plant pixels are back-facing at any sun
+   angle, so their NdotL < 0;
+ - leaves have a constant 0.5 sunlight with no N.L term, so "sun term is 0
+   anyway" never applied to them either.
+For all those pixels the v26/v27 crown probe was silently skipped (return 1.0)
+and min() fell back to the contact march's 0.4^k -> half-dark tufts inside the
+crown shadow, independent of the v27 lift.
+
+v28 change (composite2.fsh, all three variants)
+-----------------------------------------------
+    if (NdotL <= 0.0 && mask.leaves < 0.5 && mask.grass < 0.5)
+        return 1.0;
+Terrain keeps the early-out (its sunlight term really is zero back-facing).
+Foliage receivers now always run the probe - the probe answers "is there a
+crown overhead along the sun ray", a question about the ray, not about the
+receiver's own shading normal. The darkening itself still comes from the
+contact march / the shadow map / the probe's matID-filtered single-step rule,
+so no new darkening paths are introduced for terrain.
+
+Rollback: v27 zip (probe skipped for back-facing foliage pixels).
+
+================================================================================
+v29 - occluders must lie on the sun ray (floating block-shaped shadow patches)
+================================================================================
+Request: "[image1][image2] 修复一下屏幕空间阴影导致的空气方块变黑的bug，
+阴影应该是直接打到实体方块上"
+
+Root cause: the LOD march counted ANY sample with diff > 0 ("surface nearer
+to the camera than the ray point") as occlusion. A surface nearer than the
+ray point can sit between the receiver and the CAMERA - foreground foliage
+crossing the screen path (image 2: block-shaped dark patches across reed
+stems, the near-side of depth stair-steps) - and geometry between the
+receiver and the camera cannot block sunlight. Those misfires painted
+floating shadow patches that did not correspond to any real occluder
+(image 1: railing/bridge shadow extending into empty air beyond the ramp
+edge).
+
+v29 change (composite2.fsh, all three variants)
+-----------------------------------------------
+An occluder must lie BETWEEN the receiver and the sun along the ray.
+Parametrized by view depth z (negative, decreasing away from camera):
+ - sun ahead of the receiver (L.z < 0): occluder z <= startZ (deeper than the
+   receiver)
+ - sun behind the camera side (L.z > 0, v28 probe angles): occluder
+   z >= startZ
+Both cases collapse to one line at the top of the march body:
+
+    bool occluderOnRay = diff > 0.0 && (sampleZ - startZ) * L.z > 0.0;
+    float startZ = origin.z;   // receiver depth, saved before the loop
+
+The gate replaces the bare `diff > 0.0` test in both the matID sampling and
+the regular / foliage single-step branches. Effects:
+ - surfaces between the receiver and the camera (foreground plants, depth
+   stair near-sides) can no longer be counted as occluders -> no more
+   floating patches;
+ - real occluders along the ray keep working: the grazing-wall silhouette
+   rule (v15) and the v19 silMax cap still fire, because those occluders do
+   lie beyond the receiver along the ray;
+ - the foliage single-step rule (v24) and the probe lift (v27) are untouched
+   - the gate wraps them, not replaces them.
+Note this also cleans up the residual foreground misfires that the v19 cap
+only bounded by distance: the on-ray test is geometric, not distance-based.
+
+Rollback: v28 zip (diff > 0.0 gate without the on-ray test).
+
+================================================================================
+v30 - far LOD ice renders as a fully opaque shader ice surface (the vanilla
+      ice texture overlay is gone)
+================================================================================
+Request: "取消voxy 原版lod冰面纹理对开光影后lod冰面表面纹理的叠加效果"
+(the vanilla LOD ice texture was visibly layered over the shader-rendered LOD
+ice surface)
+
+Mechanism
+---------
+The shader's own ice path never displays any block texture: the translucent
+patch writes black albedo + ice matID 8, the pack's ice look comes from
+WaterFog() ice fog + the composite3 reflection, and the vanilla texture that
+voxy_translucent.glsl forwards into colortex5 is only ever consumed by the
+stained-glass branches (composite2.fsh:2216 / composite3.fsh:934), never for
+ice. The texture the user saw could therefore only enter through the one term
+that mixes under-surface content INTO the ice surface: WaterFog()'s
+visibility.
+
+v97 gave far LOD ice a thin fog layer (VOXY_ICE_FOG_DEPTH 1.5, fogDensity
+0.7 -> visibility exp(-1.05) ~ 0.35) to imitate near ice. 35% of whatever the
+deferred lighting shaded at depthtex1 showed through the shader ice - and the
+OPAQUE LOD mesh contains the same ice blocks Voxy baked into the translucent
+layer, so that under-surface content IS the vanilla ice texture: it surfaced
+as an overlay on the shader ice surface.
+
+Change (WaterFog() LOD bridge in composite2.fsh, all three dimension copies)
+----------------------------------------------------------------------------
+    #define VOXY_LOD_ICE_OPAQUE 1
+    waterDepth = (mask.ice > 0.5 && lodColumn > 8.0)
+        ? 23.0                                      // was: VOXY_ICE_FOG_DEPTH
+        : max(waterDepth, lodColumn);
+23.0 is the pack's own WaterFog saturation depth (ln(100)/0.20); at the ice
+fogDensity 0.7 the visibility collapses to exp(-16.1) ~ 1e-7, so the final
+color = mix(waterFogColor * 40, color, ~0) = the pure ice fog color. The LOD
+ice surface now shows only the pack's own fog + the composite3 fresnel /
+specular reflection - no under-surface texture of any kind.
+
+Unaffected
+----------
+- Near ice: lodColumn <= 8 for every rendered-chunk ice pixel
+  (gbuffers_water.fsh:549 writes a hard 0.0 into colortex2.b), so near ice
+  keeps its real-thickness see-through behavior bit for bit.
+- LOD water: mask.water branch untouched.
+- LOD terrain / packed ice rendered as terrain: untouched.
+- Ice fog color/density constants, scatter term, reflection: unchanged.
+
+Rollback: set VOXY_LOD_ICE_OPAQUE to 0 in the three composite2.fsh copies
+(restores the v97 thin-layer blend), or redeploy the previous zip.
+
+================================================================================
+v31 - far LOD ice transparency restored to the v97 thin-layer blend
+================================================================================
+Request: "恢复v97的透明度" (restore the v97 transparency)
+
+The v30 opaque-ice gate is reverted by flipping the gate macro - nothing else
+changes: #define VOXY_LOD_ICE_OPAQUE 1 -> 0 in the three composite2.fsh copies.
+The #else branch is bit-for-bit the v97 code path: far LOD ice
+(mask.ice > 0.5 && lodColumn > 8.0) gets waterDepth = VOXY_ICE_FOG_DEPTH (1.5),
+fogDensity 0.7 -> visibility exp(-1.05) ~ 0.35, so the deferred-lit under-ice
+content blends through the shader ice fog again. That re-opens the vanilla LOD
+ice texture overlay that v30 removed - that is exactly the requested v97 look.
+Near ice and LOD water are untouched. All v100/v101/v103/v108 changes
+(Voxy-native depth reconstruction, under-ice solid resolution,
+translucent-view gate) stay active.
+
+Rollback: set VOXY_LOD_ICE_OPAQUE back to 1 (restores the v30 opaque surface).
+
+================================================================================
+v32 - far LOD screen-space shadow hits no longer fade out with distance
+      (HGES-V4.8 method ported into the traced LOD march)
+================================================================================
+Request: "优化光影在lod区块越来越远的时候：屏幕空间阴影lod命中会淡淡消失的效果，
+参考该光影的实现办法 HGES-V4.8"
+
+Symptom
+-------
+The traced LOD march (ScreenSpaceShadowLOD) owns far LOD pixels completely
+(lodFade = colortex8 marker = 1), and its hits died off with distance - the
+shadow map is already gone past shadowDistance*1.4, so far terrain simply
+returned to lit.
+
+Root causes (both distance-dependent)
+-------------------------------------
+1. Terrain receivers resolved march occluders from depthtex1 through the
+   vanilla matrix only. depthtex1's far content is Voxy's LOD depth
+   reprojected into the vanilla attachment - a copy with TAA drift and
+   far-plane clamp risk (v101 already proved the vanilla matrix mis-projects
+   Voxy depth for the ice path; terrain was still on the old path).
+2. The depth slab floor was constant (VOXY_SSS_FLOOR 0.30). Far LOD surfaces
+   are coarser and their reconstruction drift grows with distance, so real far
+   occluders fell outside the ~1 block slab window at the early-phase steps
+   and were silently rejected -> progressive fade.
+
+Change (HGES-V4.8 ScreenSpaceShadow adapted; all three composite2.fsh copies)
+------------------------------------------------------------------------------
+#if VOXY_SSS_FAR_FIX (rollback: set 0, restores the exact v31 march)
+- vec3 ResolveShadowOccluder(vec2 coord): HGES ScreenShadowOpaquePosition
+  equivalent - texel-snapped vanilla depthtex1 (vanilla matrix) vs
+  vxDepthTexOpaque (Voxy-native matrices via GetVoxyViewPosition), NEAREST
+  wins; vanilla depth equal to the Voxy surface copied back through
+  gbufferProjection within one 24-bit quantum counts as the same surface and
+  is ignored (HGES dedup). Terrain receivers use it; water/ice receivers keep
+  V86OccluderPosition (v108-verified paths bit-identical).
+- Slab floor: mix(0.30, 0.025*dist, ramp) with the ramp taken from
+  shadowDistance*1.35 -> *1.40 (the shadow-map handoff; default
+  shadowDistance 120 -> ramp zone 162..168 blocks). HGES grows the LOD slab
+  as max(0.5, 0.025*dist); near LOD (<= 162 blocks) stays bit-identical.
+
+Unaffected
+----------
+- Water/ice receivers and the whole translucent bridge (v86/v100/v101/v107/
+  v108 paths): the sample-source gate keeps V86OccluderPosition.
+- Near-LOD pixels (dist < shadowDistance*1.35): slab unchanged.
+- Vanilla march + shadow map + contact march: untouched.
+- VOXY_LOD_ICE_OPAQUE (v31 transparency state): untouched.
+
+Rollback: set VOXY_SSS_FAR_FIX to 0 in the three composite2.fsh copies, or
+redeploy backup/SEUS-Renewed-v1.0.1-Voxy-v108-LodGate.pre-v32.zip.
+
+================================================================================
+v33 - far silhouette cap ramped toward the HGES no-cap behaviour
+================================================================================
+Request: "不只是变淡，lod屏幕空间阴影会缓慢消失" (screenshot 2026-12-01_22.34.17)
+
+The v19 silhouette cap (diff < max(8, 0.2*dist)) rejects any caster whose view
+depth sits >20% nearer than the receiver. On rolling terrain the crest between
+receiver and sun is routinely 25-50% nearer, so the share of REAL casters the
+cap rejects grows with distance - hits do not just weaken, they progressively
+vanish (the traced march is the only shadow source past shadowDistance*1.4).
+
+HGES-V4.8 ships no silhouette cap at all; its distance-scaled slab (v32) and
+the on-ray test do the leak protection. v33 ramps the cap from 0.2*dist to
+0.5*dist across the same shadow-map handoff ramp as the v32 slab
+(shadowDistance*1.35 -> *1.40), so near range keeps the v19 foreground-blob
+protection and far range admits the legitimate terrain casters. A foreground
+object at 40% of the receiver distance still produces diff = 0.6*dist > cap
+and stays rejected.
+
+#define VOXY_SSS_FAR_SIL 0.5   (whole far-fix rollback: VOXY_SSS_FAR_FIX 0)
+
+Companion: SEUS-Renewed-v1.0.1-Voxy-DBG-v33-FarHitViz.zip visualizes the LOD
+march decision per pixel - white = hit, cyan = silhouette-cap reject, yellow =
+slab-window reject, untinted = march never ran (lodFade marker missing) or
+vanilla/shadow-map region.
