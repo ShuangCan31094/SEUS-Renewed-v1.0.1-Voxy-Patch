@@ -1,0 +1,157 @@
+#SEUS-Voxy-Order-V1
+O	LICENSE.txt
+E	shaders/
+O	shaders/Common.inc
+O	shaders/composite.fsh
+O	shaders/composite.vsh
+O	shaders/composite1.fsh
+O	shaders/composite1.vsh
+O	shaders/composite2.fsh
+O	shaders/composite2.vsh
+O	shaders/composite3.fsh
+O	shaders/composite3.vsh
+O	shaders/composite4.fsh
+O	shaders/composite4.vsh
+O	shaders/composite5.fsh
+O	shaders/composite5.vsh
+O	shaders/composite6.fsh
+O	shaders/composite6.vsh
+O	shaders/final.fsh
+O	shaders/final.vsh
+O	shaders/gbuffers_armor_glint.fsh
+O	shaders/gbuffers_armor_glint.vsh
+O	shaders/gbuffers_basic.fsh
+O	shaders/gbuffers_basic.vsh
+O	shaders/gbuffers_damagedblock.fsh
+O	shaders/gbuffers_damagedblock.vsh
+O	shaders/gbuffers_entities.fsh
+O	shaders/gbuffers_entities.vsh
+O	shaders/gbuffers_hand.fsh
+O	shaders/gbuffers_hand.vsh
+O	shaders/gbuffers_skybasic.fsh
+O	shaders/gbuffers_skybasic.vsh
+O	shaders/gbuffers_skytextured.fsh
+O	shaders/gbuffers_skytextured.vsh
+O	shaders/gbuffers_terrain.fsh
+O	shaders/gbuffers_terrain.vsh
+O	shaders/gbuffers_textured.fsh
+O	shaders/gbuffers_textured.vsh
+O	shaders/gbuffers_textured_lit.fsh
+O	shaders/gbuffers_textured_lit.vsh
+O	shaders/gbuffers_water.fsh
+O	shaders/gbuffers_water.vsh
+O	shaders/gbuffers_weather.fsh
+O	shaders/gbuffers_weather.vsh
+O	shaders/lang/
+O	shaders/lang/en_US.lang
+A	shaders/lang/zh_cn.lang	shaders__lang__zh_cn.lang
+O	shaders/shaders.properties
+O	shaders/shadow.fsh
+O	shaders/shadow.vsh
+O	shaders/textures/
+O	shaders/textures/RippleAnimation1.png
+O	shaders/textures/RippleAnimation2.png
+O	shaders/textures/RippleAnimation3.png
+A	shaders/voxy.json	shaders__voxy.json
+A	shaders/voxy_opaque.glsl	shaders__voxy_opaque.glsl
+A	shaders/voxy_taa.glsl	shaders__voxy_taa.glsl
+A	shaders/voxy_translucent.glsl	shaders__voxy_translucent.glsl
+O	shaders/world-1/
+O	shaders/world-1/Common.inc
+O	shaders/world-1/composite.fsh
+O	shaders/world-1/composite.vsh
+O	shaders/world-1/composite1.fsh
+O	shaders/world-1/composite1.vsh
+O	shaders/world-1/composite2.fsh
+O	shaders/world-1/composite2.vsh
+O	shaders/world-1/composite3.fsh
+O	shaders/world-1/composite3.vsh
+O	shaders/world-1/composite4.fsh
+O	shaders/world-1/composite4.vsh
+O	shaders/world-1/composite5.fsh
+O	shaders/world-1/composite5.vsh
+O	shaders/world-1/composite6.fsh
+O	shaders/world-1/composite6.vsh
+O	shaders/world-1/final.fsh
+O	shaders/world-1/final.vsh
+O	shaders/world-1/gbuffers_armor_glint.fsh
+O	shaders/world-1/gbuffers_armor_glint.vsh
+O	shaders/world-1/gbuffers_basic.fsh
+O	shaders/world-1/gbuffers_basic.vsh
+O	shaders/world-1/gbuffers_damagedblock.fsh
+O	shaders/world-1/gbuffers_damagedblock.vsh
+O	shaders/world-1/gbuffers_entities.fsh
+O	shaders/world-1/gbuffers_entities.vsh
+O	shaders/world-1/gbuffers_hand.fsh
+O	shaders/world-1/gbuffers_hand.vsh
+O	shaders/world-1/gbuffers_skybasic.fsh
+O	shaders/world-1/gbuffers_skybasic.vsh
+O	shaders/world-1/gbuffers_skytextured.fsh
+O	shaders/world-1/gbuffers_skytextured.vsh
+O	shaders/world-1/gbuffers_terrain.fsh
+O	shaders/world-1/gbuffers_terrain.vsh
+O	shaders/world-1/gbuffers_textured.fsh
+O	shaders/world-1/gbuffers_textured.vsh
+O	shaders/world-1/gbuffers_textured_lit.fsh
+O	shaders/world-1/gbuffers_textured_lit.vsh
+O	shaders/world-1/gbuffers_water.fsh
+O	shaders/world-1/gbuffers_water.vsh
+O	shaders/world-1/gbuffers_weather.fsh
+O	shaders/world-1/gbuffers_weather.vsh
+O	shaders/world-1/shaders.properties
+O	shaders/world-1/shadow.fsh
+O	shaders/world-1/shadow.vsh
+A	shaders/world-1/voxy.json	shaders__world-1__voxy.json
+A	shaders/world-1/voxy_opaque.glsl	shaders__world-1__voxy_opaque.glsl
+A	shaders/world-1/voxy_taa.glsl	shaders__world-1__voxy_taa.glsl
+A	shaders/world-1/voxy_translucent.glsl	shaders__world-1__voxy_translucent.glsl
+O	shaders/world1/
+O	shaders/world1/Common.inc
+O	shaders/world1/composite.fsh
+O	shaders/world1/composite.vsh
+O	shaders/world1/composite1.fsh
+O	shaders/world1/composite1.vsh
+O	shaders/world1/composite2.fsh
+O	shaders/world1/composite2.vsh
+O	shaders/world1/composite3.fsh
+O	shaders/world1/composite3.vsh
+O	shaders/world1/composite4.fsh
+O	shaders/world1/composite4.vsh
+O	shaders/world1/composite5.fsh
+O	shaders/world1/composite5.vsh
+O	shaders/world1/composite6.fsh
+O	shaders/world1/composite6.vsh
+O	shaders/world1/final.fsh
+O	shaders/world1/final.vsh
+O	shaders/world1/gbuffers_armor_glint.fsh
+O	shaders/world1/gbuffers_armor_glint.vsh
+O	shaders/world1/gbuffers_basic.fsh
+O	shaders/world1/gbuffers_basic.vsh
+O	shaders/world1/gbuffers_damagedblock.fsh
+O	shaders/world1/gbuffers_damagedblock.vsh
+O	shaders/world1/gbuffers_entities.fsh
+O	shaders/world1/gbuffers_entities.vsh
+O	shaders/world1/gbuffers_hand.fsh
+O	shaders/world1/gbuffers_hand.vsh
+O	shaders/world1/gbuffers_skybasic.fsh
+O	shaders/world1/gbuffers_skybasic.vsh
+O	shaders/world1/gbuffers_skytextured.fsh
+O	shaders/world1/gbuffers_skytextured.vsh
+O	shaders/world1/gbuffers_terrain.fsh
+O	shaders/world1/gbuffers_terrain.vsh
+O	shaders/world1/gbuffers_textured.fsh
+O	shaders/world1/gbuffers_textured.vsh
+O	shaders/world1/gbuffers_textured_lit.fsh
+O	shaders/world1/gbuffers_textured_lit.vsh
+O	shaders/world1/gbuffers_water.fsh
+O	shaders/world1/gbuffers_water.vsh
+O	shaders/world1/gbuffers_weather.fsh
+O	shaders/world1/gbuffers_weather.vsh
+O	shaders/world1/shaders.properties
+O	shaders/world1/shadow.fsh
+O	shaders/world1/shadow.vsh
+A	shaders/world1/voxy.json	shaders__world1__voxy.json
+A	shaders/world1/voxy_opaque.glsl	shaders__world1__voxy_opaque.glsl
+A	shaders/world1/voxy_taa.glsl	shaders__world1__voxy_taa.glsl
+A	shaders/world1/voxy_translucent.glsl	shaders__world1__voxy_translucent.glsl
+A	Voxy-LOD-SSS-SSR_notes.txt	Voxy-LOD-SSS-SSR_notes.txt
