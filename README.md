@@ -4,6 +4,8 @@
 它只保存行号编辑指令、新增行的 base64，以及 Voxy 适配自身新增的文件；
 运行时读取用户本地的原版 `SEUS-Renewed-v1.0.1.zip`，校验 MD5 后重建目标包。
 
+当前 `resources/patch.txt` 是基础补丁，`resources/patch-v11.txt` 是 v1.1 增量覆盖；jar 运行时顺序应用两者，生成结果与 v1.1 目标包一致，同时保持 Java 8 兼容。
+
 ## 修复内容
 
 - 远处 LOD 屏幕空间阴影不再泄漏进 vanilla 区块
@@ -12,6 +14,7 @@
 - LOD / vanilla 三份世界文件的 varying 声明对齐
 - 零视觉变化的性能优化
 - Atmospheric Density 选项下限加入 0
+- v1.1：LOD 天光/水体吸收色调整、LOD 水域双层深度与边界过渡、植被/水体阴影 march 参数对齐
 
 ## 使用
 
@@ -29,9 +32,10 @@
 
 ## 仓库结构
 
-- `src/voxy/patch/LinePatchMain.java` — 唯一 Java 源码（Java 8 兼容）
+- `src/voxy/patch/LinePatchMain.java` — 唯一 Java 源码（保持 Java 8 兼容；v1.1 提供的 jar 为 Java 21 编译，功能等价但二进制不同）
 - `build.sh` — Git Bash / Windows 下的构建脚本
-- `resources/patch.txt` — 行号编辑指令（FILE / EDIT / ENDFILE / ADD）
+- `resources/patch.txt` — 基础行号编辑指令（FILE / EDIT / ENDFILE / ADD）
+- `resources/patch-v11.txt` — v1.1 增量覆盖（仅记录基础包到 v1.1 的差异）
 - `resources/order.txt` — 目标 zip 条目顺序
 - `resources/meta.txt` — 目标 zip 条目时间戳与属性
 - `resources/add/` — Voxy 适配新增的文件
