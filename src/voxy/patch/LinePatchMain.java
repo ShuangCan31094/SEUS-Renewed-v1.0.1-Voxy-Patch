@@ -61,7 +61,8 @@ public final class LinePatchMain {
             return;
         }
 
-        Map<String, FilePatch> patches = readPatches();
+        Map<String, FilePatch> patches = readPatches("patch.txt");
+        Map<String, FilePatch> v11Overlay = readPatches("patch-v11.txt");
         List<OrderItem> order = readOrder();
         Map<String, Meta> metas = readMeta();
 
@@ -81,6 +82,8 @@ public final class LinePatchMain {
                         data = readAll(in);
                     }
                     FilePatch fp = patches.get(item.name);
+                    if (fp != null) data = applyPatch(data, fp);
+                    fp = v11Overlay.get(item.name);
                     if (fp != null) data = applyPatch(data, fp);
                 } else if ("A".equals(item.kind)) {
                     data = resource("add/" + item.file);
@@ -205,10 +208,10 @@ public final class LinePatchMain {
         }
     }
 
-    private static Map<String, FilePatch> readPatches() throws IOException {
+    private static Map<String, FilePatch> readPatches(String resource) throws IOException {
         Map<String, FilePatch> map = new LinkedHashMap<>();
         FilePatch cur = null;
-        for (String line : textLines(resourceText("patch.txt"))) {
+        for (String line : textLines(resourceText(resource))) {
             if (line.startsWith("FILE\t")) {
                 String[] f = line.split("\t", -1);
                 cur = new FilePatch(f[1], f[2]);
