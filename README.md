@@ -55,3 +55,16 @@ bash build.sh
 
 本仓库只发布本适配补丁自身的改动指令与新增文件，不分发 SEUS Renewed 的源码、修改版或派生 shaderpack。
 使用者需自行持有合法取得的原版 zip；补丁包会校验其 MD5，确保只对该原版做增量重建。
+
+
+---
+
+## v1.2 独立补丁
+
+`v1.2/` 目录是针对 `SEUS-Renewed-v1.0.1§b[Voxy支持版1.2]` 的**独立补丁版本**，
+与根目录的 v1.0.1/v1.1 补丁不是同一套数据，单独存放、互不覆盖。
+
+- 使用与构建说明见 [`v1.2/README.md`](v1.2/README.md)
+- 源码：`v1.2/src/voxy/patch/LinePatchMain.java`
+- 构建：在 `v1.2/` 目录运行 `bash build.sh`
+- 发布 jar：`SEUS-Renewed-v1.0.1-Voxy-v1.2.jar`（输出目标包为 v1.2）
