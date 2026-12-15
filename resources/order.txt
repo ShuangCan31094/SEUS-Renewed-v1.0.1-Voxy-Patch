@@ -1,6 +1,6 @@
-#SEUS-Voxy-Order-V1
+#kind	name	arg
 O	LICENSE.txt
-E	shaders/
+A	Voxy-LOD-SSS-SSR_notes.txt	Voxy-LOD-SSS-SSR_notes.txt
 O	shaders/Common.inc
 O	shaders/composite.fsh
 O	shaders/composite.vsh
@@ -28,6 +28,8 @@ O	shaders/gbuffers_entities.fsh
 O	shaders/gbuffers_entities.vsh
 O	shaders/gbuffers_hand.fsh
 O	shaders/gbuffers_hand.vsh
+A	shaders/gbuffers_hand_water.fsh	shaders__gbuffers_hand_water.fsh
+A	shaders/gbuffers_hand_water.vsh	shaders__gbuffers_hand_water.vsh
 O	shaders/gbuffers_skybasic.fsh
 O	shaders/gbuffers_skybasic.vsh
 O	shaders/gbuffers_skytextured.fsh
@@ -42,13 +44,11 @@ O	shaders/gbuffers_water.fsh
 O	shaders/gbuffers_water.vsh
 O	shaders/gbuffers_weather.fsh
 O	shaders/gbuffers_weather.vsh
-O	shaders/lang/
 O	shaders/lang/en_US.lang
 A	shaders/lang/zh_cn.lang	shaders__lang__zh_cn.lang
 O	shaders/shaders.properties
 O	shaders/shadow.fsh
 O	shaders/shadow.vsh
-O	shaders/textures/
 O	shaders/textures/RippleAnimation1.png
 O	shaders/textures/RippleAnimation2.png
 O	shaders/textures/RippleAnimation3.png
@@ -56,7 +56,6 @@ A	shaders/voxy.json	shaders__voxy.json
 A	shaders/voxy_opaque.glsl	shaders__voxy_opaque.glsl
 A	shaders/voxy_taa.glsl	shaders__voxy_taa.glsl
 A	shaders/voxy_translucent.glsl	shaders__voxy_translucent.glsl
-O	shaders/world-1/
 O	shaders/world-1/Common.inc
 O	shaders/world-1/composite.fsh
 O	shaders/world-1/composite.vsh
@@ -84,6 +83,8 @@ O	shaders/world-1/gbuffers_entities.fsh
 O	shaders/world-1/gbuffers_entities.vsh
 O	shaders/world-1/gbuffers_hand.fsh
 O	shaders/world-1/gbuffers_hand.vsh
+A	shaders/world-1/gbuffers_hand_water.fsh	shaders__world-1__gbuffers_hand_water.fsh
+A	shaders/world-1/gbuffers_hand_water.vsh	shaders__world-1__gbuffers_hand_water.vsh
 O	shaders/world-1/gbuffers_skybasic.fsh
 O	shaders/world-1/gbuffers_skybasic.vsh
 O	shaders/world-1/gbuffers_skytextured.fsh
@@ -105,7 +106,6 @@ A	shaders/world-1/voxy.json	shaders__world-1__voxy.json
 A	shaders/world-1/voxy_opaque.glsl	shaders__world-1__voxy_opaque.glsl
 A	shaders/world-1/voxy_taa.glsl	shaders__world-1__voxy_taa.glsl
 A	shaders/world-1/voxy_translucent.glsl	shaders__world-1__voxy_translucent.glsl
-O	shaders/world1/
 O	shaders/world1/Common.inc
 O	shaders/world1/composite.fsh
 O	shaders/world1/composite.vsh
@@ -133,6 +133,8 @@ O	shaders/world1/gbuffers_entities.fsh
 O	shaders/world1/gbuffers_entities.vsh
 O	shaders/world1/gbuffers_hand.fsh
 O	shaders/world1/gbuffers_hand.vsh
+A	shaders/world1/gbuffers_hand_water.fsh	shaders__world1__gbuffers_hand_water.fsh
+A	shaders/world1/gbuffers_hand_water.vsh	shaders__world1__gbuffers_hand_water.vsh
 O	shaders/world1/gbuffers_skybasic.fsh
 O	shaders/world1/gbuffers_skybasic.vsh
 O	shaders/world1/gbuffers_skytextured.fsh
@@ -154,4 +156,3 @@ A	shaders/world1/voxy.json	shaders__world1__voxy.json
 A	shaders/world1/voxy_opaque.glsl	shaders__world1__voxy_opaque.glsl
 A	shaders/world1/voxy_taa.glsl	shaders__world1__voxy_taa.glsl
 A	shaders/world1/voxy_translucent.glsl	shaders__world1__voxy_translucent.glsl
-A	Voxy-LOD-SSS-SSR_notes.txt	Voxy-LOD-SSS-SSR_notes.txt

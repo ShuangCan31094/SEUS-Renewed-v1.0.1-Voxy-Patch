@@ -1,4 +1,4 @@
-SEUS Renewed v1.0.1 + Voxy v4 —— 远处 LOD 屏幕空间阴影 + 水面屏幕空间反射
+SEUS-Renewed-v1.0.1 [Voxy支持版1.2] —— 远处 LOD 屏幕空间阴影 + 水面屏幕空间反射
 作者：Bilibili：双餐 
 UID:   397816927
 特别感谢: GeForceLegend  UID: 129209703        光影Sundial_Lite_v1.2.0的思路；

@@ -17,24 +17,25 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.CRC32;
+import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * SEUS Renewed Voxy line patch applier.
+ * SEUS Renewed v1.0.1 + Voxy line patch applier.
  *
- * The jar contains no SEUS source files and no copy (plain or obfuscated) of
- * the target shaderpack. It only carries:
+ * The jar contains no SEUS/E2 shader source files and no copy (plain or
+ * obfuscated) of the target shaderpack. It only carries:
  *   - patch.txt : line-number edit instructions + base64 of inserted lines
  *   - order.txt : target zip entry order
- *   - meta.txt  : target zip entry metadata (timestamps / attributes)
+ *   - meta.txt  : target zip entry metadata (timestamps / attributes / method)
  *   - add/*     : files created by the Voxy port itself
- * The user's local, unmodified SEUS-Renewed-v1.0.1.zip supplies every other byte.
+ * The user's local, unmodified "SEUS Renewed E2.zip" supplies every other byte.
  */
 public final class LinePatchMain {
 
     private static final String ORIG = "SEUS-Renewed-v1.0.1.zip";
-    private static final String OUT  = "SEUS-Renewed-v1.0.1\u00a7b[Voxy\u652f\u6301\u7248].zip";
+    private static final String OUT  = "SEUS-Renewed-v1.0.1\u00a7b[Voxy\u652f\u6301\u72481.2].zip";
     private static final String MD5  = "8faeb04d9953c9b10b0794acafc4c1aa";
 
     private LinePatchMain() {}
@@ -52,17 +53,16 @@ public final class LinePatchMain {
         Path jarDir = jarDirectory();
         Path orig = locateOriginal(jarDir);
         if (orig == null) {
-            System.out.println("Shaderpack not found!");
+            System.out.println("Shaderpack not found! Place \"" + ORIG + "\" next to this jar.");
             return;
         }
         byte[] origBytes = Files.readAllBytes(orig);
         if (!MD5.equals(md5Hex(origBytes))) {
-            System.out.println("MD5 check failed, not original SEUS Renewed file!");
+            System.out.println("MD5 check failed, not the original SEUS-Renewed-v1.0.1 zip!");
             return;
         }
 
         Map<String, FilePatch> patches = readPatches("patch.txt");
-        Map<String, FilePatch> v11Overlay = readPatches("patch-v11.txt");
         List<OrderItem> order = readOrder();
         Map<String, Meta> metas = readMeta();
 
@@ -83,15 +83,20 @@ public final class LinePatchMain {
                     }
                     FilePatch fp = patches.get(item.name);
                     if (fp != null) data = applyPatch(data, fp);
-                    fp = v11Overlay.get(item.name);
-                    if (fp != null) data = applyPatch(data, fp);
                 } else if ("A".equals(item.kind)) {
                     data = resource("add/" + item.file);
                     if (data == null) throw new IOException("Missing added resource " + item.file);
+                } else if ("C".equals(item.kind)) {
+                    ZipEntry src = zf.getEntry(item.file);
+                    if (src == null) throw new IOException("Missing copy-source entry " + item.file);
+                    try (InputStream in = zf.getInputStream(src)) {
+                        data = readAll(in);
+                    }
                 } else {
                     data = new byte[0];
                 }
 
+                byte[] comp = deflate(data, m.method);
                 CRC32 crc = new CRC32();
                 crc.update(data, 0, data.length);
                 int offset = body.size();
@@ -99,20 +104,20 @@ public final class LinePatchMain {
 
                 u32(body, 0x04034b50);
                 u16(body, m.extractVersion);
-                u16(body, 0); // flag
-                u16(body, 0); // stored
+                u16(body, 0);              // flag
+                u16(body, m.method);       // compression method
                 u16(body, m.dosTime);
                 u16(body, m.dosDate);
                 u32(body, crc.getValue());
-                u32(body, data.length);
-                u32(body, data.length);
+                u32(body, comp.length);    // compressed size
+                u32(body, data.length);    // uncompressed size
                 u16(body, nb.length);
-                u16(body, 0); // no local extra
+                u16(body, 0);              // no local extra
                 body.write(nb);
-                body.write(data);
+                body.write(comp);
 
                 central.add(new Central(item.name, nb, m, crc.getValue(),
-                                        data.length, offset));
+                                        comp.length, data.length, offset));
             }
         }
 
@@ -122,12 +127,12 @@ public final class LinePatchMain {
             u16(body, c.meta.createVersion);
             u16(body, c.meta.extractVersion);
             u16(body, 0);
-            u16(body, 0);
+            u16(body, c.meta.method);
             u16(body, c.meta.dosTime);
             u16(body, c.meta.dosDate);
             u32(body, c.crc);
-            u32(body, c.size);
-            u32(body, c.size);
+            u32(body, c.csize);
+            u32(body, c.usize);
             u16(body, c.nameBytes.length);
             u16(body, c.meta.extra.length);
             u16(body, 0);
@@ -155,6 +160,21 @@ public final class LinePatchMain {
         Files.move(tmp, out, StandardCopyOption.REPLACE_EXISTING);
         System.out.println("Export success.");
         System.out.println("Output: " + out);
+    }
+
+    private static byte[] deflate(byte[] data, int method) {
+        if (method == 0) return data;
+        Deflater d = new Deflater(6, true); // level 6, nowrap -> matches zlib(wbits=-15)
+        d.setInput(data);
+        d.finish();
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        while (!d.finished()) {
+            int n = d.deflate(buf);
+            if (n > 0) bo.write(buf, 0, n);
+        }
+        d.end();
+        return bo.toByteArray();
     }
 
     private static Path jarDirectory() throws Exception {
@@ -269,9 +289,11 @@ public final class LinePatchMain {
         for (String line : textLines(resourceText("meta.txt"))) {
             if (line.isEmpty() || line.startsWith("#")) continue;
             String[] f = line.split("\t", -1);
+            // M, name, extractVer, dosTime, dosDate, createVer, intAttr, extAttr, extraHex, method
+            int method = f.length > 9 ? Integer.parseInt(f[9]) : 0;
             map.put(f[1], new Meta(Integer.parseInt(f[2]), Integer.parseInt(f[3]),
                     Integer.parseInt(f[4]), Integer.parseInt(f[5]),
-                    Integer.parseInt(f[6]), Integer.parseInt(f[7]), hex(f[8])));
+                    Long.parseLong(f[7]), Integer.parseInt(f[6]), hex(f[8]), method));
         }
         return map;
     }
@@ -308,17 +330,15 @@ public final class LinePatchMain {
 
     private static final class Meta {
         final int extractVersion, dosTime, dosDate, createVersion;
-        final int externalAttr, internalAttr;
+        final long externalAttr;
+        final int internalAttr, method;
         final byte[] extra;
         Meta(int extractVersion, int dosTime, int dosDate, int createVersion,
-             int externalAttr, int internalAttr, byte[] extra) {
-            this.extractVersion = extractVersion;
-            this.dosTime = dosTime;
-            this.dosDate = dosDate;
-            this.createVersion = createVersion;
-            this.externalAttr = externalAttr;
-            this.internalAttr = internalAttr;
-            this.extra = extra;
+             long externalAttr, int internalAttr, byte[] extra, int method) {
+            this.extractVersion = extractVersion; this.dosTime = dosTime;
+            this.dosDate = dosDate; this.createVersion = createVersion;
+            this.externalAttr = externalAttr; this.internalAttr = internalAttr;
+            this.extra = extra; this.method = method;
         }
     }
 
@@ -327,10 +347,11 @@ public final class LinePatchMain {
         final byte[] nameBytes;
         final Meta meta;
         final long crc;
-        final int size, offset;
-        Central(String name, byte[] nameBytes, Meta meta, long crc, int size, int offset) {
+        final int csize, usize, offset;
+        Central(String name, byte[] nameBytes, Meta meta, long crc,
+                int csize, int usize, int offset) {
             this.name = name; this.nameBytes = nameBytes; this.meta = meta;
-            this.crc = crc; this.size = size; this.offset = offset;
+            this.crc = crc; this.csize = csize; this.usize = usize; this.offset = offset;
         }
     }
 
