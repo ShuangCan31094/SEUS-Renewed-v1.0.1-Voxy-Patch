@@ -22,7 +22,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 /**
- * SEUS Renewed v1.0.1 + Voxy line patch applier.
+ * SEUS Renewed E2 + Voxy line patch applier.
  *
  * The jar contains no SEUS/E2 shader source files and no copy (plain or
  * obfuscated) of the target shaderpack. It only carries:
@@ -35,7 +35,7 @@ import java.util.zip.ZipFile;
 public final class LinePatchMain {
 
     private static final String ORIG = "SEUS-Renewed-v1.0.1.zip";
-    private static final String OUT  = "SEUS-Renewed-v1.0.1\u00a7b[Voxy\u652f\u6301\u72481.2].zip";
+    private static final String OUT  = "SEUS-Renewed-v1.0.1\u00a7b[Voxy\u652f\u6301\u72481.3].zip";
     private static final String MD5  = "8faeb04d9953c9b10b0794acafc4c1aa";
 
     private LinePatchMain() {}
@@ -58,7 +58,7 @@ public final class LinePatchMain {
         }
         byte[] origBytes = Files.readAllBytes(orig);
         if (!MD5.equals(md5Hex(origBytes))) {
-            System.out.println("MD5 check failed, not the original SEUS-Renewed-v1.0.1 zip!");
+            System.out.println("MD5 check failed, not the original SEUS Renewed v1.0.1 zip!");
             return;
         }
 
@@ -92,6 +92,8 @@ public final class LinePatchMain {
                     try (InputStream in = zf.getInputStream(src)) {
                         data = readAll(in);
                     }
+                    FilePatch fp = patches.get(item.name);
+                    if (fp != null) data = applyPatch(data, fp);
                 } else {
                     data = new byte[0];
                 }

@@ -44,18 +44,18 @@ O	shaders/gbuffers_water.fsh
 O	shaders/gbuffers_water.vsh
 O	shaders/gbuffers_weather.fsh
 O	shaders/gbuffers_weather.vsh
-O	shaders/lang/en_US.lang
-A	shaders/lang/zh_cn.lang	shaders__lang__zh_cn.lang
 O	shaders/shaders.properties
 O	shaders/shadow.fsh
 O	shaders/shadow.vsh
-O	shaders/textures/RippleAnimation1.png
-O	shaders/textures/RippleAnimation2.png
-O	shaders/textures/RippleAnimation3.png
 A	shaders/voxy.json	shaders__voxy.json
 A	shaders/voxy_opaque.glsl	shaders__voxy_opaque.glsl
 A	shaders/voxy_taa.glsl	shaders__voxy_taa.glsl
 A	shaders/voxy_translucent.glsl	shaders__voxy_translucent.glsl
+O	shaders/lang/en_US.lang
+A	shaders/lang/zh_cn.lang	shaders__lang__zh_cn.lang
+O	shaders/textures/RippleAnimation1.png
+O	shaders/textures/RippleAnimation2.png
+O	shaders/textures/RippleAnimation3.png
 O	shaders/world-1/Common.inc
 O	shaders/world-1/composite.fsh
 O	shaders/world-1/composite.vsh

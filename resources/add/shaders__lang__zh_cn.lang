@@ -78,3 +78,6 @@ value.TONEMAP_OPERATOR.SEUSTonemap=SEUS
 value.TONEMAP_OPERATOR.HableTonemap=Hable
 value.TONEMAP_OPERATOR.ACESTonemap=ACES
 value.TONEMAP_OPERATOR.ACESTonemap2=ACES2
+option.LABPBR=LabPBR 1.3 材质支持
+option.AUTO_NORMAL_SPEC=自动法线/高光贴图
+option.AUTO_NORMAL_STRENGTH=自动法线强度
