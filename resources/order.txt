@@ -22,10 +22,14 @@ O	shaders/gbuffers_armor_glint.fsh
 O	shaders/gbuffers_armor_glint.vsh
 O	shaders/gbuffers_basic.fsh
 O	shaders/gbuffers_basic.vsh
+A	shaders/gbuffers_beaconbeam.fsh	shaders__gbuffers_beaconbeam.fsh
+C	shaders/gbuffers_beaconbeam.vsh	shaders/world1/gbuffers_skytextured.vsh
 O	shaders/gbuffers_damagedblock.fsh
 O	shaders/gbuffers_damagedblock.vsh
 O	shaders/gbuffers_entities.fsh
 O	shaders/gbuffers_entities.vsh
+A	shaders/gbuffers_entities_translucent.fsh	shaders__gbuffers_entities_translucent.fsh
+C	shaders/gbuffers_entities_translucent.vsh	shaders/world1/gbuffers_entities.vsh
 O	shaders/gbuffers_hand.fsh
 O	shaders/gbuffers_hand.vsh
 A	shaders/gbuffers_hand_water.fsh	shaders__gbuffers_hand_water.fsh
@@ -44,18 +48,18 @@ O	shaders/gbuffers_water.fsh
 O	shaders/gbuffers_water.vsh
 O	shaders/gbuffers_weather.fsh
 O	shaders/gbuffers_weather.vsh
+O	shaders/lang/en_US.lang
+A	shaders/lang/zh_cn.lang	shaders__lang__zh_cn.lang
 O	shaders/shaders.properties
 O	shaders/shadow.fsh
 O	shaders/shadow.vsh
+O	shaders/textures/RippleAnimation1.png
+O	shaders/textures/RippleAnimation2.png
+O	shaders/textures/RippleAnimation3.png
 A	shaders/voxy.json	shaders__voxy.json
 A	shaders/voxy_opaque.glsl	shaders__voxy_opaque.glsl
 A	shaders/voxy_taa.glsl	shaders__voxy_taa.glsl
 A	shaders/voxy_translucent.glsl	shaders__voxy_translucent.glsl
-O	shaders/lang/en_US.lang
-A	shaders/lang/zh_cn.lang	shaders__lang__zh_cn.lang
-O	shaders/textures/RippleAnimation1.png
-O	shaders/textures/RippleAnimation2.png
-O	shaders/textures/RippleAnimation3.png
 O	shaders/world-1/Common.inc
 O	shaders/world-1/composite.fsh
 O	shaders/world-1/composite.vsh
@@ -77,10 +81,14 @@ O	shaders/world-1/gbuffers_armor_glint.fsh
 O	shaders/world-1/gbuffers_armor_glint.vsh
 O	shaders/world-1/gbuffers_basic.fsh
 O	shaders/world-1/gbuffers_basic.vsh
+A	shaders/world-1/gbuffers_beaconbeam.fsh	shaders__world-1__gbuffers_beaconbeam.fsh
+C	shaders/world-1/gbuffers_beaconbeam.vsh	shaders/world1/gbuffers_skytextured.vsh
 O	shaders/world-1/gbuffers_damagedblock.fsh
 O	shaders/world-1/gbuffers_damagedblock.vsh
 O	shaders/world-1/gbuffers_entities.fsh
 O	shaders/world-1/gbuffers_entities.vsh
+A	shaders/world-1/gbuffers_entities_translucent.fsh	shaders__world-1__gbuffers_entities_translucent.fsh
+C	shaders/world-1/gbuffers_entities_translucent.vsh	shaders/world1/gbuffers_entities.vsh
 O	shaders/world-1/gbuffers_hand.fsh
 O	shaders/world-1/gbuffers_hand.vsh
 A	shaders/world-1/gbuffers_hand_water.fsh	shaders__world-1__gbuffers_hand_water.fsh
@@ -127,10 +135,14 @@ O	shaders/world1/gbuffers_armor_glint.fsh
 O	shaders/world1/gbuffers_armor_glint.vsh
 O	shaders/world1/gbuffers_basic.fsh
 O	shaders/world1/gbuffers_basic.vsh
+A	shaders/world1/gbuffers_beaconbeam.fsh	shaders__world1__gbuffers_beaconbeam.fsh
+C	shaders/world1/gbuffers_beaconbeam.vsh	shaders/world1/gbuffers_skytextured.vsh
 O	shaders/world1/gbuffers_damagedblock.fsh
 O	shaders/world1/gbuffers_damagedblock.vsh
 O	shaders/world1/gbuffers_entities.fsh
 O	shaders/world1/gbuffers_entities.vsh
+A	shaders/world1/gbuffers_entities_translucent.fsh	shaders__world1__gbuffers_entities_translucent.fsh
+C	shaders/world1/gbuffers_entities_translucent.vsh	shaders/world1/gbuffers_entities.vsh
 O	shaders/world1/gbuffers_hand.fsh
 O	shaders/world1/gbuffers_hand.vsh
 A	shaders/world1/gbuffers_hand_water.fsh	shaders__world1__gbuffers_hand_water.fsh

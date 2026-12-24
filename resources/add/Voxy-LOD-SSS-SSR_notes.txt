@@ -1215,3 +1215,22 @@ Companion: SEUS-Renewed-v1.0.1-Voxy-DBG-v33-FarHitViz.zip visualizes the LOD
 march decision per pixel - white = hit, cyan = silhouette-cap reject, yellow =
 slab-window reject, untinted = march never ran (lodFade marker missing) or
 vanilla/shadow-map region.
+
+
+================================================================================
+v36 - Nether/End composite3 compile fix: nightVision uniform
+================================================================================
+Symptom: Iris fails to compile composite3.fsh in minecraft:the_end (and the
+Nether) with `error C1503: undefined variable "nightVision"`; the Overworld
+compiles fine.
+
+Cause: the tool/armor matte-reflection patch added ComputeMatteReflection()
+to all three dimensions, and that function uses the vanilla nightVision
+uniform. Only shaders/composite3.fsh (Overworld) declared that uniform; the
+world-1 / world1 copies had no declaration, so those two dimensions failed
+to compile.
+
+Fix: add `uniform float nightVision;` right after `varying vec3 worldLightVector;`
+in shaders/world-1/composite3.fsh and shaders/world1/composite3.fsh. No other
+lines changed; Overworld composite3.fsh is byte-identical to the previous
+release. Rollback: restore the pre-fix zip (see outputs backup).
