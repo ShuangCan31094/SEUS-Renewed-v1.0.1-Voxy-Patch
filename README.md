@@ -1,27 +1,27 @@
-# SEUS Renewed v1.0.1 + Voxy 行级补丁包 (v1.4)
+# SEUS Renewed v1.0.1 + Voxy 行级补丁包 (v1.5)
 
 jar 内不含 SEUS Renewed v1.0.1 源码，也不含目标 zip 的明文或混淆副本；只保存行级编辑指令、新增行 base64 和 Voxy 适配自身新增文件。运行时读取用户本地原版 `SEUS-Renewed-v1.0.1.zip`，校验 MD5 后重建目标包。
 
-- 目标包：`SEUS-Renewed-v1.0.1§b[Voxy支持版1.4].zip`（169 条目，全 DEFLATE，Unix create_system=3），MD5 `89325eaa231428b18b594c6f4b301f48`
+- 目标包：`SEUS-Renewed-v1.0.1§b[Voxy支持版1.5].zip`（169 条目，全 DEFLATE，Unix create_system=3），MD5 `bde4ddf43911a62dbc80127770118a47`
 - 原版：`SEUS-Renewed-v1.0.1.zip`（MD5 `8faeb04d9953c9b10b0794acafc4c1aa`）
 - Java 8 兼容（class major 52）
 - 这是针对原版的**独立完整补丁**，不依赖其他版本或 overlay。
 
 ## 使用
 
-把原版 `SEUS-Renewed-v1.0.1.zip` 与 `SEUS-Renewed-v1.0.1-Voxy-v1.4.jar` 放同一目录，运行：
+把原版 `SEUS-Renewed-v1.0.1.zip` 与 `SEUS-Renewed-v1.0.1-Voxy-v1.5.jar` 放同一目录，运行：
 
 ```bash
-java -jar SEUS-Renewed-v1.0.1-Voxy-v1.4.jar
+java -jar SEUS-Renewed-v1.0.1-Voxy-v1.5.jar
 ```
 
-输出 `SEUS-Renewed-v1.0.1§b[Voxy支持版1.4].zip`。缺原版提示 `Shaderpack not found!`，MD5 不符提示 `MD5 check failed...`。
+输出 `SEUS-Renewed-v1.0.1§b[Voxy支持版1.5].zip`。缺原版提示 `Shaderpack not found!`，MD5 不符提示 `MD5 check failed...`。
 
 ## 结构
 
 - `src/voxy/patch/LinePatchMain.java` — Java 源码（Java 8）
 - `build.sh` — Git Bash / Windows 构建脚本
-- `resources/patch.txt` — 行级编辑指令（46 个改动文件，454 处编辑）
+- `resources/patch.txt` — 行级编辑指令（46 个改动文件，471 处编辑）
 - `resources/order.txt` — 目标 zip 条目顺序（169 条目）
 - `resources/meta.txt` — 目标 zip 元数据（含 Unix create_system=3 的 version-made-by）
 - `resources/add/` — Voxy 新增的 26 个文件（无原版源码副本）
@@ -33,7 +33,7 @@ java -jar SEUS-Renewed-v1.0.1-Voxy-v1.4.jar
 
 JDK 8+ 与 `jar` 工具，`bash build.sh`。重建 jar 与发布 jar 二进制 MD5 可能因时间戳不同，但 jar 内条目内容一致，运行输出目标包逐字节一致。
 
-发布 jar MD5：`014b5a63f95a42ddd300f8de3e4af9cd`。
+发布 jar MD5：`133b2fe2965936fbf4ef725755149ddd`。
 
 ## 合规
 
