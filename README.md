@@ -15,7 +15,7 @@ jar 内不含 SEUS Renewed v1.0.1 源码，也不含目标 zip 的明文或混�
 java -jar SEUS-Renewed-v1.0.1-Voxy-v1.5.jar
 ```
 
-输出 `SEUS-Renewed-v1.0.1§b[Voxy支持版1.5].zip`。缺原版提示 `Shaderpack not found!`，MD5 不符提示 `MD5 check failed...`。
+输出 `SEUS-Renewed-v1.0.1§b[Voxy支持版1.5].zip`。
 
 ## 结构
 
